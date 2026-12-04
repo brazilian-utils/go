@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/brazilian-utils/go/helpers"
+	"golang.org/x/text/runes"
 )
 
 // Format pattern slots: "00.000.000/0000-00"
@@ -144,19 +145,12 @@ func lookupRaw(value interface{}) (string, bool) {
 // ASCII alphanumeric characters upper-cased; otherwise digits only.
 func sanitizeCnpj(value string, version int) string {
 	if version == 2 {
-		var b strings.Builder
-		for i := 0; i < len(value); i++ {
-			c := value[i]
-			switch {
-			case c >= '0' && c <= '9':
-				b.WriteByte(c)
-			case c >= 'A' && c <= 'Z':
-				b.WriteByte(c)
-			case c >= 'a' && c <= 'z':
-				b.WriteByte(c - ('a' - 'A'))
-			}
-		}
-		return b.String()
+		filtered := runes.Remove(runes.Predicate(func(r rune) bool {
+			return !((r >= '0' && r <= '9') ||
+				(r >= 'A' && r <= 'Z') ||
+				(r >= 'a' && r <= 'z'))
+		})).String(value)
+		return strings.ToUpper(filtered)
 	}
 	return helpers.OnlyNumbers(value)
 }

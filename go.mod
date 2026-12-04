@@ -1,5 +1,5 @@
 module github.com/brazilian-utils/go
 
-go 1.23.5
+go 1.25.0
 
-require golang.org/x/text v0.21.0 // indirect
+require golang.org/x/text v0.41.0
