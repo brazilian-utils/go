@@ -113,6 +113,8 @@ cpf.Parse("943.895.751-04")  // "94389575104"
 
 CNPJ (Cadastro Nacional da Pessoa Jurídica) é o número de identificação de empresa brasileiro.
 
+A partir de julho de 2026, novos CNPJs podem ser alfanuméricos. Use `Version: 2` em `IsValid`, `Format`, `Parse` e `Generate` para aceitar/manter letras.
+
 ```go
 import "github.com/brazilian-utils/go/cnpj"
 
@@ -120,12 +122,19 @@ import "github.com/brazilian-utils/go/cnpj"
 cnpj.IsValid("11222333000181")  // true
 cnpj.IsValid("11.222.333/0001-81")  // true
 cnpj.IsValid("00000000000000")  // false (na lista negra)
+cnpj.IsValid("12.ABC.345/01DE-35", cnpj.IsValidOptions{Version: 2})  // true
 
-// Formatar CNPJ
+// Formatar CNPJ (aceita string ou inteiro não negativo)
 cnpj.Format("11222333000181")  // "11.222.333/0001-81"
+cnpj.Format("4684348500018")   // "46.843.485/0001-8" (máscara parcial)
+cnpj.Format(11222333000181)    // "11.222.333/0001-81"
+cnpj.Format("245222000174", cnpj.FormatOptions{Pad: true})             // "00.245.222/0001-74"
+cnpj.Format("12OUT345000199", cnpj.FormatOptions{Version: 2})           // "12.OUT.345/0001-99"
+cnpj.Format("12345678000195", cnpj.FormatOptions{Obfuscate: true})      // "**.345.678/0001-**"
 
 // Gerar CNPJ válido aleatório
 cnpj.Generate()  // "12345678000190" (aleatório)
+cnpj.Generate(cnpj.GenerateOptions{Branch: 1})  // número de ordem "0001"
 
 // Gerar e validar um CNPJ alfanumérico (v2)
 alnum := cnpj.Generate(cnpj.GenerateOptions{Version: 2})
@@ -134,8 +143,9 @@ cnpj.IsValid(alnum, cnpj.IsValidOptions{Version: 2})  // true
 // Remover símbolos de formatação
 cnpj.RemoveSymbols("10.799.163/9892-71")  // "10799163989271"
 
-// Extrair somente os dígitos (normalizar, truncando em 14)
+// Normalizar (truncando em 14)
 cnpj.Parse("46.843.485/0001-86")  // "46843485000186"
+cnpj.Parse("12.OUT.345/0001-99", cnpj.ParseOptions{Version: 2})  // "12OUT345000199"
 ```
 
 ---
@@ -1125,6 +1135,8 @@ cpf.Parse("943.895.751-04")  // "94389575104"
 
 CNPJ (Cadastro Nacional da Pessoa Jurídica) is the Brazilian company identification number.
 
+Starting July 2026, new CNPJs may be alphanumeric. Pass `Version: 2` to `IsValid`, `Format`, `Parse`, and `Generate` to accept/keep letters.
+
 ```go
 import "github.com/brazilian-utils/go/cnpj"
 
@@ -1132,12 +1144,19 @@ import "github.com/brazilian-utils/go/cnpj"
 cnpj.IsValid("11222333000181")  // true
 cnpj.IsValid("11.222.333/0001-81")  // true
 cnpj.IsValid("00000000000000")  // false (blacklisted)
+cnpj.IsValid("12.ABC.345/01DE-35", cnpj.IsValidOptions{Version: 2})  // true
 
-// Format CNPJ
+// Format CNPJ (accepts string or non-negative integer)
 cnpj.Format("11222333000181")  // "11.222.333/0001-81"
+cnpj.Format("4684348500018")   // "46.843.485/0001-8" (partial mask)
+cnpj.Format(11222333000181)    // "11.222.333/0001-81"
+cnpj.Format("245222000174", cnpj.FormatOptions{Pad: true})             // "00.245.222/0001-74"
+cnpj.Format("12OUT345000199", cnpj.FormatOptions{Version: 2})           // "12.OUT.345/0001-99"
+cnpj.Format("12345678000195", cnpj.FormatOptions{Obfuscate: true})      // "**.345.678/0001-**"
 
 // Generate random valid CNPJ
 cnpj.Generate()  // "12345678000190" (random)
+cnpj.Generate(cnpj.GenerateOptions{Branch: 1})  // ordem block "0001"
 
 // Generate and validate an alphanumeric CNPJ (v2)
 alnum := cnpj.Generate(cnpj.GenerateOptions{Version: 2})
@@ -1146,8 +1165,9 @@ cnpj.IsValid(alnum, cnpj.IsValidOptions{Version: 2})  // true
 // Remove formatting symbols
 cnpj.RemoveSymbols("10.799.163/9892-71")  // "10799163989271"
 
-// Keep only digits (normalize, capped to 14)
+// Normalize (capped to 14)
 cnpj.Parse("46.843.485/0001-86")  // "46843485000186"
+cnpj.Parse("12.OUT.345/0001-99", cnpj.ParseOptions{Version: 2})  // "12OUT345000199"
 ```
 
 ---
