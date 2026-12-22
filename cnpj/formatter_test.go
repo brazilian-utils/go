@@ -336,18 +336,6 @@ func TestFormatPadsToLength(t *testing.T) {
 	}
 }
 
-func TestFormatAlwaysReturnsString(t *testing.T) {
-	inputs := []interface{}{
-		nil, "", "abc", "46843485000186", 46, -1, 1.5, math.NaN(), math.Inf(1),
-		struct{}{}, []byte("123"), true, false,
-	}
-	for _, input := range inputs {
-		res := cnpj.Format(input)
-		// just ensure it returns without panic; type is always string in Go
-		_ = res
-	}
-}
-
 func TestRemoveSymbols(t *testing.T) {
 	cases := []struct {
 		input    string

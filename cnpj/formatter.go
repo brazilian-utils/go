@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/brazilian-utils/go/helpers"
-	"golang.org/x/text/runes"
 )
 
 // Format pattern slots: "00.000.000/0000-00"
@@ -39,8 +38,8 @@ type FormatOptions struct {
 // integer range; any other type (and negative or unsafe integers) yields
 // an empty string. Masks as far as the sanitized characters go.
 //
-// With Version 2, letters in the 12 base positions are kept (and
-// upper-cased); the default Version 1 keeps digits only. With Pad, the
+// With Version 2, letters are kept (and upper-cased) in any position;
+// the default Version 1 keeps digits only. With Pad, the
 // value is left-padded with zeros to 14 slots. With Obfuscate, the first
 // 2 characters and the 2 check digits are replaced with '*'.
 func Format(value interface{}, opts ...FormatOptions) string {
@@ -145,12 +144,16 @@ func lookupRaw(value interface{}) (string, bool) {
 // ASCII alphanumeric characters upper-cased; otherwise digits only.
 func sanitizeCnpj(value string, version int) string {
 	if version == 2 {
-		filtered := runes.Remove(runes.Predicate(func(r rune) bool {
-			return !((r >= '0' && r <= '9') ||
-				(r >= 'A' && r <= 'Z') ||
-				(r >= 'a' && r <= 'z'))
-		})).String(value)
-		return strings.ToUpper(filtered)
+		var b strings.Builder
+		for _, r := range value {
+			switch {
+			case r >= '0' && r <= '9', r >= 'A' && r <= 'Z':
+				b.WriteRune(r)
+			case r >= 'a' && r <= 'z':
+				b.WriteRune(r - 'a' + 'A')
+			}
+		}
+		return b.String()
 	}
 	return helpers.OnlyNumbers(value)
 }
