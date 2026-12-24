@@ -7,6 +7,7 @@
 package main
 
 import (
+	_ "embed"
 	"errors"
 	"fmt"
 	"html"
@@ -20,6 +21,14 @@ import (
 
 	"github.com/brazilian-utils/go/internal/generate"
 )
+
+// portalRoot is the "ISRG Root YR" of the Let's Encrypt, which issues the
+// certificate of the portal and many systems do not have yet. This copy is
+// signed by the ISRG Root X1, which they have:
+// https://letsencrypt.org/certificates/
+//
+//go:embed isrg-root-yr-by-x1.pem
+var portalRoot []byte
 
 const (
 	portal  = "https://www.nfe.fazenda.gov.br/portal/"
@@ -72,6 +81,9 @@ type file struct {
 func main() { generate.Run(run) }
 
 func run() error {
+	if err := generate.TrustCertificate(portalRoot); err != nil {
+		return err
+	}
 	// Without this cookie the portal answers with a redirect that sets it and
 	// then with one to the home page.
 	cookie := &http.Cookie{Name: "AspxAutoDetectCookieSupport", Value: "1"}
