@@ -46,7 +46,7 @@ type Info struct {
 // code of the phone number is optional. 11 digits that are both a CPF and a
 // phone number are a CPF.
 func GetInfo(value string) *Info {
-	trimmed := strings.TrimSpace(value)
+	trimmed := helpers.TrimSpace(value)
 	lower := strings.ToLower(trimmed)
 
 	if evpRegex.MatchString(lower) {
@@ -58,7 +58,7 @@ func GetInfo(value string) *Info {
 		}
 		return nil
 	}
-	if key := helpers.OnlyAlphanumeric(trimmed); cnpjRegex.MatchString(trimmed) && isCNPJ(key) {
+	if key := helpers.OnlyAlphanumeric(trimmed); cnpjRegex.MatchString(trimmed) && cnpj.IsValid(key, cnpj.IsValidOptions{Version: 2}) {
 		return &Info{Type: "cnpj", Value: key}
 	}
 	if key := helpers.OnlyNumbers(trimmed); cpfRegex.MatchString(trimmed) && cpf.IsValid(key) {
@@ -70,13 +70,6 @@ func GetInfo(value string) *Info {
 		}
 	}
 	return nil
-}
-
-func isCNPJ(key string) bool {
-	if helpers.IsDigits(key) {
-		return cnpj.IsValid(key)
-	}
-	return cnpj.IsValid(key, cnpj.IsValidOptions{Version: 2})
 }
 
 // nationalNumber returns the digits of a phone number without the country code.

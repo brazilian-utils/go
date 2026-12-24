@@ -4,15 +4,28 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // MaxSafeInteger is JavaScript's Number.MAX_SAFE_INTEGER, the largest
 // number the shared contract reads as a code.
 const MaxSafeInteger = 1<<53 - 1
 
+// Whitespace has the regular expression ranges of the characters JavaScript
+// reads as whitespace, for use inside a class.
+const Whitespace = `\s\v\p{Z}\x{FEFF}`
+
 // Separators is the regular expression class of the usual mask
-// separators (whitespace, '.', '-' and '/'), any number of them.
-const Separators = `[\s\v\p{Z}.\-/]*`
+// separators (Whitespace, '.', '-' and '/'), any number of them.
+const Separators = `[` + Whitespace + `.\-/]*`
+
+// TrimSpace removes the Whitespace around a value. Unlike strings.TrimSpace,
+// it removes U+FEFF (byte order mark) and keeps U+0085, as JavaScript does.
+func TrimSpace(value string) string {
+	return strings.TrimFunc(value, func(r rune) bool {
+		return r >= '\t' && r <= '\r' || r == '\uFEFF' || unicode.Is(unicode.Z, r)
+	})
+}
 
 // LookupString returns the text of a code given as a string or as a
 // non-negative integer of any integer type, up to MaxSafeInteger. The
@@ -45,7 +58,7 @@ func PadLookupCode(value interface{}, size int) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	code := strings.TrimSpace(raw)
+	code := TrimSpace(raw)
 	if IsDigits(code) {
 		code = PadLeft(code, size)
 	}

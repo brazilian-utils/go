@@ -7,7 +7,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"regexp"
-	"strings"
 	"sync"
 
 	"github.com/brazilian-utils/go/helpers"
@@ -60,7 +59,7 @@ func IsValid(value string) bool {
 // without the dot, and its description; returns nil for an unknown code or
 // a value not in an accepted form.
 func Get(value string) *Cid10 {
-	trimmed := strings.TrimSpace(value)
+	trimmed := helpers.TrimSpace(value)
 	if !codeRegex.MatchString(trimmed) {
 		return nil
 	}

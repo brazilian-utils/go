@@ -117,9 +117,9 @@ type GetCEPFromAddressParams struct {
 // GetCEPFromAddress fetches CEP options for a given address using the
 // ViaCEP API.
 func GetCEPFromAddress(params GetCEPFromAddressParams) ([]Address, error) {
-	federalUnit := strings.ToUpper(strings.TrimSpace(params.UF))
-	city := strings.TrimSpace(params.City)
-	street := strings.TrimSpace(params.Street)
+	federalUnit := strings.ToUpper(helpers.TrimSpace(params.UF))
+	city := helpers.TrimSpace(params.City)
+	street := helpers.TrimSpace(params.Street)
 
 	if !helpers.Contains(validUFs, federalUnit) {
 		return nil, fmt.Errorf("invalid UF: %s", params.UF)

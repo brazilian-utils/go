@@ -48,7 +48,7 @@ var (
 var spaceRegex = regexp.MustCompile(`\s+`)
 
 func normalizeName(name string) string {
-	name = strings.TrimSpace(name)
+	name = helpers.TrimSpace(name)
 	name = spaceRegex.ReplaceAllString(name, " ")
 	name = text.RemoveAccents(name)
 	return strings.ToLower(name)
@@ -118,7 +118,7 @@ func GetCodeByName(name string) *string {
 // code; the match ignores case and surrounding whitespace. Returns nil
 // when no state matches.
 func GetNameByCode(code string) *string {
-	code = strings.ToUpper(strings.TrimSpace(code))
+	code = strings.ToUpper(helpers.TrimSpace(code))
 	s, ok := byCode[code]
 	if !ok {
 		return nil
@@ -131,7 +131,7 @@ func GetNameByCode(code string) *string {
 // capital); the match ignores case and surrounding whitespace. Returns
 // nil when no state matches.
 func GetTimezone(stateCode string) *string {
-	stateCode = strings.ToUpper(strings.TrimSpace(stateCode))
+	stateCode = strings.ToUpper(helpers.TrimSpace(stateCode))
 	s, ok := byCode[stateCode]
 	if !ok {
 		return nil

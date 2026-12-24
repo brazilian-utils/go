@@ -14,7 +14,7 @@ const cepSize = 8
 
 const pattern = "00000-000"
 
-var separatorsRegex = regexp.MustCompile(`[\s\v\p{Z}\x{FEFF}.\-/]`)
+var separatorsRegex = regexp.MustCompile(`[` + helpers.Whitespace + `.\-/]`)
 
 // IsValid checks if a given CEP (Postal Code) is valid. value may be a
 // string with 8 digits, ignoring whitespace, '.', '-' and '/' anywhere in it,

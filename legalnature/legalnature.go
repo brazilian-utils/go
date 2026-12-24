@@ -17,7 +17,7 @@ var codeRegex = regexp.MustCompile(`^\d{3}` + helpers.Separators + `\d$`)
 // groups) or a non-negative integer.
 func normalize(value interface{}) string {
 	raw, ok := helpers.LookupString(value)
-	if !ok || !codeRegex.MatchString(strings.TrimSpace(raw)) {
+	if !ok || !codeRegex.MatchString(helpers.TrimSpace(raw)) {
 		return ""
 	}
 	return helpers.OnlyNumbers(raw)

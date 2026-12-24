@@ -60,7 +60,7 @@ var isbnRegex = regexp.MustCompile(`^9` + helpers.Separators + `7` + helpers.Sep
 // digit, with or without separators. An ISBN-10 and an ISMN (979-0) are
 // invalid.
 func IsValid(value string) bool {
-	trimmed := strings.TrimSpace(value)
+	trimmed := helpers.TrimSpace(value)
 	if !isbnRegex.MatchString(trimmed) {
 		return false
 	}

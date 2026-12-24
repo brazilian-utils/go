@@ -1,6 +1,10 @@
 package state
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/brazilian-utils/go/helpers"
+)
 
 // Region is one of the five regions the IBGE divides Brazil into.
 type Region struct {
@@ -67,7 +71,7 @@ func GetRegions() []Region {
 // "SE", "S" or "CO"), sorted by name; the match ignores case and
 // surrounding whitespace. Returns an empty list when no region matches.
 func ListByRegion(regionCode string) []State {
-	regionCode = strings.ToUpper(strings.TrimSpace(regionCode))
+	regionCode = strings.ToUpper(helpers.TrimSpace(regionCode))
 	result := []State{}
 	for _, s := range all {
 		if s.RegionCode == regionCode {
@@ -81,7 +85,7 @@ func ListByRegion(regionCode string) []State {
 // match ignores case and surrounding whitespace. Returns nil when no state
 // matches.
 func GetCapital(stateCode string) *Capital {
-	c, ok := capitals[strings.ToUpper(strings.TrimSpace(stateCode))]
+	c, ok := capitals[strings.ToUpper(helpers.TrimSpace(stateCode))]
 	if !ok {
 		return nil
 	}

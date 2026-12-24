@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/brazilian-utils/go/helpers"
 )
 
 // minYear and maxYear bound every date/business-day calculation in this
@@ -25,7 +27,7 @@ func readUF(uf string, given bool) (string, bool) {
 	if uf == "" && !given {
 		return "", true
 	}
-	uf = strings.ToUpper(strings.TrimSpace(uf))
+	uf = strings.ToUpper(helpers.TrimSpace(uf))
 	return uf, slices.Contains(validUFs, uf)
 }
 

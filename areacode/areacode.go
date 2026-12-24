@@ -77,7 +77,7 @@ func GetInfo(areaCode interface{}) *Info {
 // ascending. stateCode is matched case-insensitively. Returns an empty
 // list when stateCode is not a Brazilian state.
 func ListByState(stateCode string) []int {
-	codes, ok := byState[strings.ToUpper(strings.TrimSpace(stateCode))]
+	codes, ok := byState[strings.ToUpper(helpers.TrimSpace(stateCode))]
 	if !ok {
 		return []int{}
 	}

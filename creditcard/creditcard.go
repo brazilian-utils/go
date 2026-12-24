@@ -21,7 +21,7 @@ var formatRegex = regexp.MustCompile(`^\d(?:` + helpers.Separators + `\d)*$`)
 // '.', '-' or '/' before or after them, makes it invalid.
 func IsValid(value interface{}) bool {
 	raw, ok := helpers.LookupString(value)
-	if !ok || !formatRegex.MatchString(strings.TrimSpace(raw)) {
+	if !ok || !formatRegex.MatchString(helpers.TrimSpace(raw)) {
 		return false
 	}
 	digits := helpers.OnlyNumbers(raw)

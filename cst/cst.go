@@ -4,7 +4,6 @@ package cst
 
 import (
 	"regexp"
-	"strings"
 
 	"github.com/brazilian-utils/go/helpers"
 )
@@ -51,7 +50,7 @@ func IsValid(value interface{}, opts ...IsValidOptions) bool {
 	if !ok {
 		return false
 	}
-	code := strings.TrimSpace(raw)
+	code := helpers.TrimSpace(raw)
 	if len(code) == 1 {
 		code = "00" + code
 	}

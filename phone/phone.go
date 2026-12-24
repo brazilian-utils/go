@@ -53,12 +53,10 @@ var publicUtilityCodes = []string{
 	"195", "196", "197", "198", "199",
 }
 
-const space = `\s\v\p{Z}\x{FEFF}`
-
 // phoneRegex has the characters a phone number is written with.
-var phoneRegex = regexp.MustCompile(`^[\d` + space + `()+./\-]*$`)
+var phoneRegex = regexp.MustCompile(`^[\d` + helpers.Whitespace + `()+./\-]*$`)
 
-var explicitCountryCodeRegex = regexp.MustCompile(`^[` + space + `]*(?:\+|00)[` + space + `]*55`)
+var explicitCountryCodeRegex = regexp.MustCompile(`^[` + helpers.Whitespace + `]*(?:\+|00)[` + helpers.Whitespace + `]*55`)
 
 // stripExplicitCountryCode returns the digits of a phone without the country
 // code, when it is written as +55 or 0055.
