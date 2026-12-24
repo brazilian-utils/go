@@ -1,16 +1,6 @@
 package cnpj
 
-import (
-	"regexp"
-	"strings"
-
-	"github.com/brazilian-utils/go/helpers"
-)
-
-// cnpjRegex accepts the characters with any of the usual separators
-// between the groups of the mask.
-var cnpjRegex = regexp.MustCompile(`(?i)^[0-9A-Z]{2}` + helpers.Separators + `[0-9A-Z]{3}` + helpers.Separators +
-	`[0-9A-Z]{3}` + helpers.Separators + `[0-9A-Z]{4}` + helpers.Separators + `\d{2}$`)
+import "github.com/brazilian-utils/go/helpers"
 
 const initialHeadquartersBranch = "0001"
 
@@ -35,27 +25,18 @@ type Info struct {
 	IsInitialHeadquarters bool `json:"isInitialHeadquarters"`
 }
 
-// GetInfo parses a CNPJ into its fields; returns nil when it is not valid.
-// It is stricter than IsValid about the format: only whitespace, '.', '-'
-// and '/' between the groups are accepted, not any character anywhere, and
-// repeated digits are rejected in both versions.
+// GetInfo parses a CNPJ into its fields; returns nil when it is not valid
+// (same rules as IsValid).
 func GetInfo(value string, opts ...GetInfoOptions) *Info {
-	if !cnpjRegex.MatchString(strings.TrimSpace(value)) {
+	var o GetInfoOptions
+	if len(opts) > 0 {
+		o = opts[0]
+	}
+	if !IsValid(value, IsValidOptions(o)) {
 		return nil
 	}
+
 	cnpj := helpers.OnlyAlphanumeric(value)
-
-	version := 1
-	if !helpers.IsDigits(cnpj) {
-		if len(opts) == 0 || opts[0].Version != 2 {
-			return nil
-		}
-		version = 2
-	}
-	if !IsValid(cnpj, IsValidOptions{Version: version}) {
-		return nil
-	}
-
 	branch := cnpj[8:12]
 	return &Info{
 		Root:                  cnpj[:8],
