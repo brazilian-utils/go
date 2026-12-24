@@ -39,32 +39,22 @@ var stateToFUCode = map[string]string{
 }
 
 // Generate generates a random valid Brazilian voter ID
-// The federativeUnion parameter accepts state abbreviations (e.g., "SP", "MG", "RJ")
-// Default is "ZZ" for voter IDs issued to foreigners
-// Returns empty string if the state code is invalid
+// The federativeUnion parameter accepts state abbreviations (e.g., "SP", "MG", "RJ"),
+// case-insensitive. The default is "ZZ", for voter IDs issued to foreigners, which is
+// also used when the state code is unknown
 func Generate(federativeUnion ...string) string {
 	state := "ZZ"
 	if len(federativeUnion) > 0 {
-		state = strings.ToUpper(federativeUnion[0])
+		state = strings.ToUpper(strings.TrimSpace(federativeUnion[0]))
 	}
 
-	// Get the federative union code
 	ufCode, exists := stateToFUCode[state]
 	if !exists {
-		return ""
-	}
-
-	// Validate the federative union code
-	if !isFederativeUnionValid(ufCode) {
-		return ""
+		ufCode = stateToFUCode["ZZ"]
 	}
 
 	// Generate random 8-digit sequential number
-	sequentialNumber := fmt.Sprintf("%08d", rand.Intn(99999999))
+	sequentialNumber := fmt.Sprintf("%08d", rand.Intn(100000000))
 
-	// Calculate verifying digits
-	vd1 := calculateVD1(sequentialNumber, ufCode)
-	vd2 := calculateVD2(ufCode, vd1)
-
-	return fmt.Sprintf("%s%s%d%d", sequentialNumber, ufCode, vd1, vd2)
+	return sequentialNumber + ufCode + checkDigits(sequentialNumber, ufCode)
 }

@@ -1,10 +1,20 @@
 package voterid
 
 import (
+	"fmt"
+	"regexp"
 	"strconv"
 
 	"github.com/brazilian-utils/go/helpers"
 )
+
+const voterIDSize = 12
+
+// voterIDRegex accepts the sequential number (up to 8 digits, its leading
+// zeros may be left out), the federative union and the check digits, with
+// any of the usual separators between the groups of the mask.
+var voterIDRegex = regexp.MustCompile(`^` + helpers.MaskSeparators + `(?:(?:\d{1,4}` + helpers.MaskSeparators + `)?\d{4}|\d{1,3})` +
+	helpers.MaskSeparators + `\d{2}` + helpers.MaskSeparators + `\d{2}` + helpers.MaskSeparators + `$`)
 
 // Valid federative union codes (01-28)
 var validFederativeUnions = []string{
@@ -17,80 +27,38 @@ var validFederativeUnions = []string{
 var spMgCodes = []string{"01", "02"}
 
 // IsValid validates if a given voter ID is valid
-// It checks format, length, federative union codes, and verifying digits
+// It checks format, length, federative union codes, and verifying digits.
+// The leading zeros of the sequential number may be left out. Whitespace, '.',
+// '-' and '/' are accepted around and between the groups of the mask; any
+// other character makes the value invalid
 func IsValid(voterID string) bool {
-	// Get only numbers
-	voterIDNumbers := helpers.OnlyNumbers(voterID)
+	_, ok := parseValid(voterID)
+	return ok
+}
 
-	// Check if it has valid length
-	if !isLengthValid(voterIDNumbers) {
-		return false
+// parseValid returns the 12 digits of a voter ID, and false when it is not
+// valid
+func parseValid(voterID string) (string, bool) {
+	if !voterIDRegex.MatchString(voterID) {
+		return "", false
 	}
-
-	// Extract components
-	sequentialNumber := getSequentialNumber(voterIDNumbers)
-	federativeUnion := getFederativeUnion(voterIDNumbers)
-	verifyingDigits := getVerifyingDigits(voterIDNumbers)
-
-	// Validate federative union
+	digits := helpers.PadLeft(helpers.OnlyNumbers(voterID), voterIDSize)
+	federativeUnion := digits[8:10]
 	if !isFederativeUnionValid(federativeUnion) {
-		return false
+		return "", false
 	}
-
-	// Calculate and validate first verifying digit
-	vd1 := calculateVD1(sequentialNumber, federativeUnion)
-	digit1, _ := strconv.Atoi(string(verifyingDigits[0]))
-	if vd1 != digit1 {
-		return false
-	}
-
-	// Calculate and validate second verifying digit
-	vd2 := calculateVD2(federativeUnion, vd1)
-	digit2, _ := strconv.Atoi(string(verifyingDigits[1]))
-	if vd2 != digit2 {
-		return false
-	}
-
-	return true
-}
-
-// isLengthValid checks if the voter ID has valid length
-// Typically 12 digits, but SP and MG can have 13 (edge case with 9-digit sequential)
-func isLengthValid(voterID string) bool {
-	length := len(voterID)
-
-	if length == 12 {
-		return true
-	}
-
-	// Edge case: SP and MG with 13 digits
-	if length == 13 {
-		federativeUnion := getFederativeUnion(voterID)
-		return helpers.Contains(spMgCodes, federativeUnion)
-	}
-
-	return false
-}
-
-// getSequentialNumber extracts the sequential number (first 8 digits)
-func getSequentialNumber(voterID string) string {
-	return voterID[:8]
-}
-
-// getFederativeUnion extracts the federative union (2 digits before last 2)
-// Indexed backwards as sequential number can be 8 or 9 digits
-func getFederativeUnion(voterID string) string {
-	return voterID[len(voterID)-4 : len(voterID)-2]
-}
-
-// getVerifyingDigits extracts the verifying digits (last 2 digits)
-func getVerifyingDigits(voterID string) string {
-	return voterID[len(voterID)-2:]
+	return digits, checkDigits(digits[:8], federativeUnion) == digits[10:]
 }
 
 // isFederativeUnionValid checks if the federative union code is valid (01-28)
 func isFederativeUnionValid(federativeUnion string) bool {
 	return helpers.Contains(validFederativeUnions, federativeUnion)
+}
+
+// checkDigits calculates the 2 verifying digits
+func checkDigits(sequentialNumber string, federativeUnion string) string {
+	vd1 := calculateVD1(sequentialNumber, federativeUnion)
+	return fmt.Sprintf("%d%d", vd1, calculateVD2(federativeUnion, vd1))
 }
 
 // calculateVD1 calculates the first verifying digit

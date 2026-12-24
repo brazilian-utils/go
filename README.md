@@ -517,7 +517,7 @@ voterid.IsValid("123456789011")  // false (dígitos verificadores inválidos)
 
 // Formatar Título de Eleitor
 voterid.Format("217633460930")  // "2176 3346 09 30"
-voterid.Format("3244567800167")  // "3244 5678 00 16" (13 dígitos para SP/MG)
+voterid.Format("324456")        // "3244 56" (incompleto)
 
 // Gerar Título de Eleitor válido aleatório
 voterid.Generate()       // "217633460930" (aleatório, padrão ZZ - estrangeiro)
@@ -531,8 +531,8 @@ fmt.Println(*info.StateCode)  // "PR" (nil para título emitido no exterior)
 ```
 
 **Observações:**
-- Títulos de eleitor têm normalmente 12 dígitos
-- Casos especiais: SP (01) e MG (02) podem ter 13 dígitos
+- Títulos de eleitor têm no máximo 12 dígitos
+- Os zeros à esquerda do número sequencial podem ser omitidos (`123450159` é lido como `000123450159`)
 - Códigos de UF válidos: 01-28
 - Dois dígitos verificadores calculados usando módulo 11
 
@@ -1805,7 +1805,7 @@ voterid.IsValid("123456789011")  // false (invalid check digits)
 
 // Format Voter ID
 voterid.Format("217633460930")  // "2176 3346 09 30"
-voterid.Format("3244567800167")  // "3244 5678 00 16" (13 digits for SP/MG)
+voterid.Format("324456")        // "3244 56" (incomplete)
 
 // Generate random valid Voter ID
 voterid.Generate()       // "217633460930" (random, default ZZ - foreigner)
@@ -1819,8 +1819,8 @@ fmt.Println(*info.StateCode)  // "PR" (nil for one issued abroad)
 ```
 
 **Notes:**
-- Voter IDs are typically 12 digits long
-- Special cases: SP (01) and MG (02) can have 13 digits
+- Voter IDs have at most 12 digits
+- The leading zeros of the sequential number may be left out (`123450159` is read as `000123450159`)
 - Valid UF codes: 01-28
 - Two check digits calculated using modulo 11
 
