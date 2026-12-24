@@ -90,6 +90,18 @@ func Get(value interface{}) *Cfop {
 	return &copied
 }
 
+// FormatOptions controls Format.
+type FormatOptions struct {
+	// Pad left-pads the value with zeros to 4 digits first.
+	Pad bool
+}
+
+// Format formats a CFOP code with the mask "N.NNN"; only the structure
+// changes (use IsValid to check the code). Masks as far as the digits go.
+func Format(value interface{}, opts ...FormatOptions) string {
+	return helpers.MaskDigits(value, "0.000", len(opts) > 0 && opts[0].Pad)
+}
+
 // Parse removes CFOP formatting and keeps only digits, capped to 4
 // digits. Nothing is padded.
 func Parse(value interface{}) string {

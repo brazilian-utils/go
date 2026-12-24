@@ -89,6 +89,18 @@ func Get(value interface{}) *Cbo {
 	return &copied
 }
 
+// FormatOptions controls Format.
+type FormatOptions struct {
+	// Pad left-pads the value with zeros to 6 digits first.
+	Pad bool
+}
+
+// Format formats a CBO code with the mask "NNNN-NN"; only the structure
+// changes (use IsValid to check the code). Masks as far as the digits go.
+func Format(value interface{}, opts ...FormatOptions) string {
+	return helpers.MaskDigits(value, "0000-00", len(opts) > 0 && opts[0].Pad)
+}
+
 // Parse removes CBO formatting and keeps only digits, capped to 6
 // digits. Nothing is left-padded.
 func Parse(value interface{}) string {

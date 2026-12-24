@@ -57,6 +57,11 @@ A biblioteca está organizada em pacotes especializados, cada um lidando com um 
 - **[CSOSN](#csosn-1)** - Código de Situação da Operação no Simples Nacional
 - **[CST](#cst-1)** - Código de Situação Tributária
 - **[NCM](#ncm-1)** - Nomenclatura Comum do Mercosul
+- **[CEST](#cest-1)** - Código Especificador da Substituição Tributária
+- **[NBS](#nbs-1)** - Nomenclatura Brasileira de Serviços
+- **[Service Item](#service-item-1)** - Item da Lista de Serviços (LC 116/2003)
+- **[CST IBS CBS](#cst-ibs-cbs-1)** - Código de Situação Tributária do IBS e da CBS
+- **[Class Trib](#class-trib-1)** - Código de Classificação Tributária do IBS e da CBS
 - **[NFe Key](#nfe-key-1)** - Chave de Acesso de Documentos Fiscais Eletrônicos
 
 **Financeiro e bancário:**
@@ -610,6 +615,9 @@ fmt.Println(c.Description)  // "Analista de desenvolvimento de sistemas"
 
 // Remover formatação
 cbo.Parse("2124-05")  // "212405"
+
+// Formatar código CBO
+cbo.Format("212405")  // "2124-05"
 ```
 
 ---
@@ -703,6 +711,9 @@ fmt.Println(c.Description)
 
 // Remover formatação
 cfop.Parse("5.102")  // "5102"
+
+// Formatar código CFOP
+cfop.Format("5102")  // "5.102"
 ```
 
 ---
@@ -773,6 +784,106 @@ ncm.IsValid("2203.00.00")  // true (com máscara)
 
 // Formatar código NCM
 ncm.Format("84713012")  // "8471.30.12"
+```
+
+---
+
+### CEST
+
+CEST (Código Especificador da Substituição Tributária) identifica as mercadorias sujeitas à substituição tributária (anexos do Convênio ICMS 142/18).
+
+```go
+import "github.com/brazilian-utils/go/cest"
+
+// Validar código CEST
+cest.IsValid("0500100")    // true
+cest.IsValid("05.001.00")  // true
+
+// Formatar código CEST
+cest.Format("0500100")  // "05.001.00"
+
+// Consultar descrição e segmento
+c := cest.Get("05.001.00")
+fmt.Println(c.Description, c.Segment)  // "Cimento" "Cimentos"
+
+// Remover formatação
+cest.Parse("05.001.00")  // "0500100"
+```
+
+---
+
+### NBS
+
+NBS (Nomenclatura Brasileira de Serviços) é a tabela oficial de classificação de serviços, intangíveis e outras operações (NBS 2.0).
+
+```go
+import "github.com/brazilian-utils/go/nbs"
+
+// Validar código NBS
+nbs.IsValid("1.0101.11.00")  // true
+
+// Formatar código NBS
+nbs.Format("101011100")  // "1.0101.11.00"
+
+// Consultar descrição oficial
+n := nbs.Get("1.0101.11.00")
+fmt.Println(n.Description)
+
+// Remover formatação
+nbs.Parse("1.0101.11.00")  // "101011100"
+```
+
+---
+
+### Service Item
+
+Subitens da lista de serviços anexa à Lei Complementar 116/2003, usados na NFS-e.
+
+```go
+import "github.com/brazilian-utils/go/serviceitem"
+
+// Validar subitem
+serviceitem.IsValid("01.07")  // true
+serviceitem.IsValid("1.07")   // true
+
+// Consultar descrição oficial
+s := serviceitem.Get("1.07")
+fmt.Println(s.Description)
+```
+
+---
+
+### CST IBS CBS
+
+CST-IBS/CBS é o código de situação tributária do IBS e da CBS (reforma tributária), da tabela publicada no Portal Nacional da NF-e.
+
+```go
+import "github.com/brazilian-utils/go/cstibscbs"
+
+// Validar CST-IBS/CBS
+cstibscbs.IsValid("200")  // true
+
+// Consultar descrição oficial
+c := cstibscbs.Get("200")
+fmt.Println(c.Description)
+```
+
+---
+
+### Class Trib
+
+cClassTrib é o código de classificação tributária do IBS e da CBS, da tabela publicada no Portal Nacional da NF-e.
+
+```go
+import "github.com/brazilian-utils/go/classtrib"
+
+// Validar cClassTrib
+classtrib.IsValid("200001")  // true
+classtrib.IsValid("200001", classtrib.IsValidOptions{Cst: "000"})  // false (o CST é 200)
+
+// Consultar CST, nome e descrição
+c := classtrib.Get("200001")
+fmt.Println(c.Cst, c.Name, c.Description)
 ```
 
 ---
@@ -1079,6 +1190,11 @@ The library is organized into specialized packages, each handling a specific Bra
 - **[CSOSN](#csosn)** - Simples Nacional Tax Situation Code
 - **[CST](#cst)** - Tax Situation Code
 - **[NCM](#ncm)** - Mercosul Common Nomenclature
+- **[CEST](#cest)** - Tax Substitution Specifier Code
+- **[NBS](#nbs)** - Brazilian Nomenclature of Services
+- **[Service Item](#service-item)** - Service List Item (LC 116/2003)
+- **[CST IBS CBS](#cst-ibs-cbs)** - IBS and CBS Tax Situation Code
+- **[Class Trib](#class-trib)** - IBS and CBS Tax Classification Code
 - **[NFe Key](#nfe-key)** - Electronic Tax Document Access Key
 
 **Financial & banking:**
@@ -1632,6 +1748,9 @@ fmt.Println(c.Description)  // "Analista de desenvolvimento de sistemas"
 
 // Remove formatting
 cbo.Parse("2124-05")  // "212405"
+
+// Format a CBO code
+cbo.Format("212405")  // "2124-05"
 ```
 
 ---
@@ -1725,6 +1844,9 @@ fmt.Println(c.Description)
 
 // Remove formatting
 cfop.Parse("5.102")  // "5102"
+
+// Format a CFOP code
+cfop.Format("5102")  // "5.102"
 ```
 
 ---
@@ -1795,6 +1917,106 @@ ncm.IsValid("2203.00.00")  // true (masked)
 
 // Format an NCM code
 ncm.Format("84713012")  // "8471.30.12"
+```
+
+---
+
+### CEST
+
+CEST (Código Especificador da Substituição Tributária) identifies the goods subject to tax substitution (annexes of Convênio ICMS 142/18).
+
+```go
+import "github.com/brazilian-utils/go/cest"
+
+// Validate a CEST code
+cest.IsValid("0500100")    // true
+cest.IsValid("05.001.00")  // true
+
+// Format a CEST code
+cest.Format("0500100")  // "05.001.00"
+
+// Look up the description and the segment
+c := cest.Get("05.001.00")
+fmt.Println(c.Description, c.Segment)  // "Cimento" "Cimentos"
+
+// Remove formatting
+cest.Parse("05.001.00")  // "0500100"
+```
+
+---
+
+### NBS
+
+NBS (Nomenclatura Brasileira de Serviços) is the official classification of services, intangibles and other operations (NBS 2.0).
+
+```go
+import "github.com/brazilian-utils/go/nbs"
+
+// Validate an NBS code
+nbs.IsValid("1.0101.11.00")  // true
+
+// Format an NBS code
+nbs.Format("101011100")  // "1.0101.11.00"
+
+// Look up the official description
+n := nbs.Get("1.0101.11.00")
+fmt.Println(n.Description)
+
+// Remove formatting
+nbs.Parse("1.0101.11.00")  // "101011100"
+```
+
+---
+
+### Service Item
+
+Subitems of the service list annexed to Lei Complementar 116/2003, used in the NFS-e.
+
+```go
+import "github.com/brazilian-utils/go/serviceitem"
+
+// Validate a subitem
+serviceitem.IsValid("01.07")  // true
+serviceitem.IsValid("1.07")   // true
+
+// Look up the official description
+s := serviceitem.Get("1.07")
+fmt.Println(s.Description)
+```
+
+---
+
+### CST IBS CBS
+
+CST-IBS/CBS is the tax situation code of the IBS and the CBS (tax reform), from the table published at the Portal Nacional da NF-e.
+
+```go
+import "github.com/brazilian-utils/go/cstibscbs"
+
+// Validate a CST-IBS/CBS
+cstibscbs.IsValid("200")  // true
+
+// Look up the official description
+c := cstibscbs.Get("200")
+fmt.Println(c.Description)
+```
+
+---
+
+### Class Trib
+
+cClassTrib is the tax classification code of the IBS and the CBS, from the table published at the Portal Nacional da NF-e.
+
+```go
+import "github.com/brazilian-utils/go/classtrib"
+
+// Validate a cClassTrib
+classtrib.IsValid("200001")  // true
+classtrib.IsValid("200001", classtrib.IsValidOptions{Cst: "000"})  // false (its CST is 200)
+
+// Look up the CST, the name and the description
+c := classtrib.Get("200001")
+fmt.Println(c.Cst, c.Name, c.Description)
 ```
 
 ---
