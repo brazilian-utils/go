@@ -113,7 +113,7 @@ func TestGenerateInvalidArgs(t *testing.T) {
 	if res := legalprocess.Generate(legalprocess.GenerateOptions{Year: 2020, Court: 5}); res != "" {
 		t.Errorf("Expected empty for past year, got %v", res)
 	}
-	for _, opts := range []legalprocess.GenerateOptions{{Court: 10}, {Court: -1}, {Year: 10000}, {Year: 99999}, {Year: -1}} {
+	for _, opts := range []legalprocess.GenerateOptions{{Court: 10}, {Court: -1}, {Year: 10000}, {Year: 99999}, {Year: -1}, {HasCourt: true}, {HasYear: true}} {
 		if res := legalprocess.Generate(opts); res != "" {
 			t.Errorf("Expected empty for %+v, got %v", opts, res)
 		}
