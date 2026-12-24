@@ -40,6 +40,7 @@ A biblioteca está organizada em pacotes especializados, cada um lidando com um 
 
 **Documentos pessoais e profissionais:**
 - **[CNS](#cns-1)** - Cartão Nacional de Saúde
+- **[CID-10](#cid-10-1)** - Classificação Internacional de Doenças
 - **[Certidão](#certidão-1)** - Certidão de Registro Civil
 - **[Passport](#passport-1)** - Passaporte Brasileiro
 - **[Professional Registration](#professional-registration-1)** - Registro em Conselhos Profissionais
@@ -523,6 +524,30 @@ cns.Format("123456789010001")  // "123 4567 8901 0001"
 
 // Remover formatação
 cns.Parse("898 0000 0004 3208")  // "898000000043208"
+```
+
+---
+
+### CID-10
+
+CID-10 é a Classificação Internacional de Doenças, 10ª revisão, na tabela publicada pelo DATASUS.
+
+```go
+import "github.com/brazilian-utils/go/cid10"
+
+// Validar código CID-10
+cid10.IsValid("A00.0")  // true
+cid10.IsValid("a000")   // true
+
+// Formatar código CID-10
+cid10.Format("A000")  // "A00.0"
+
+// Consultar descrição oficial
+c := cid10.Get("A00.0")
+fmt.Println(c.Description)
+
+// Remover formatação
+cid10.Parse("A00.0")  // "A000"
 ```
 
 ---
@@ -1062,6 +1087,7 @@ The library is organized into specialized packages, each handling a specific Bra
 
 **Personal & professional documents:**
 - **[CNS](#cns)** - National Health Card
+- **[CID-10](#cid-10)** - International Classification of Diseases
 - **[Certidão](#certidão)** - Civil Registry Certificate
 - **[Passport](#passport)** - Brazilian Passport
 - **[Professional Registration](#professional-registration)** - Professional Council Registration
@@ -1545,6 +1571,30 @@ cns.Format("123456789010001")  // "123 4567 8901 0001"
 
 // Remove formatting
 cns.Parse("898 0000 0004 3208")  // "898000000043208"
+```
+
+---
+
+### CID-10
+
+CID-10 is the Brazilian version of the ICD-10, in the table published by DATASUS.
+
+```go
+import "github.com/brazilian-utils/go/cid10"
+
+// Validate a CID-10 code
+cid10.IsValid("A00.0")  // true
+cid10.IsValid("a000")   // true
+
+// Format a CID-10 code
+cid10.Format("A000")  // "A00.0"
+
+// Look up the official description
+c := cid10.Get("A00.0")
+fmt.Println(c.Description)
+
+// Remove formatting
+cid10.Parse("A00.0")  // "A000"
 ```
 
 ---
