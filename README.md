@@ -242,7 +242,9 @@ phone.IsValidService("0800 123 4567")      // true (número de utilidade públic
 
 // Formatar números de telefone
 phone.Format("988887777")                          // "98888-7777" (somente o número, sem DDD)
-phone.Format("1130000000", phone.FormatOptions{Mask: "ddd"})  // "(11)3000-0000"
+phone.Format("1130000000", phone.FormatOptions{Mask: "nanp"})           // "(11) 3000-0000"
+phone.Format("11988887777", phone.FormatOptions{Mask: "international"})  // "+55 11 98888-7777"
+phone.Format("11988887777", phone.FormatOptions{Mask: "nanp", Obfuscate: true})  // "(11) *****-**77"
 
 // Remover símbolos
 phone.RemoveSymbols("(11) 99402-9275")  // "11994029275"
@@ -256,7 +258,8 @@ phone.Parse("+55 11 98888-7777")  // "11988887777"
 // Gerar telefone aleatório
 phone.Generate("mobile")    // celular aleatório
 phone.Generate("landline")  // fixo aleatório
-phone.Generate("")          // celular ou fixo aleatório
+phone.Generate("service")   // número de serviço aleatório
+phone.Generate()            // celular ou fixo aleatório
 ```
 
 ---
@@ -1539,7 +1542,9 @@ phone.IsValidService("0800 123 4567")      // true (toll-free/public utility num
 
 // Format phone numbers
 phone.Format("988887777")                                      // "98888-7777" (subscriber number only)
-phone.Format("1130000000", phone.FormatOptions{Mask: "ddd"})    // "(11)3000-0000"
+phone.Format("1130000000", phone.FormatOptions{Mask: "nanp"})           // "(11) 3000-0000"
+phone.Format("11988887777", phone.FormatOptions{Mask: "international"})  // "+55 11 98888-7777"
+phone.Format("11988887777", phone.FormatOptions{Mask: "nanp", Obfuscate: true})  // "(11) *****-**77"
 
 // Remove symbols
 phone.RemoveSymbols("(11) 99402-9275")  // "11994029275"
@@ -1553,7 +1558,8 @@ phone.Parse("+55 11 98888-7777")  // "11988887777"
 // Generate random phone
 phone.Generate("mobile")    // random mobile
 phone.Generate("landline")  // random landline
-phone.Generate("")          // random mobile or landline
+phone.Generate("service")   // random service number
+phone.Generate()            // random mobile or landline
 ```
 
 ---
