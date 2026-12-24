@@ -73,3 +73,19 @@ func TestParse(t *testing.T) {
 		}
 	}
 }
+
+var addedOccupationsTests = []struct {
+	input    string
+	expected string
+}{
+	{"122205", "Diretor de produção e operações da indústria de transformação, extração mineral e utilidades"},
+	{"122705", "Diretor comercial em operações de intermediação financeira"},
+}
+
+func TestGetAddedOccupations(t *testing.T) {
+	for _, table := range addedOccupationsTests {
+		if c := cbo.Get(table.input); c == nil || c.Description != table.expected {
+			t.Errorf("Failing for %v \t Expected: %v | Received: %+v", table.input, table.expected, c)
+		}
+	}
+}
