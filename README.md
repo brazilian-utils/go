@@ -1268,6 +1268,7 @@ import "github.com/brazilian-utils/go/text"
 // Capitalizar nome/endereço
 text.Capitalize("esponja de    aço 60G")  // "Esponja de Aço 60g"
 text.Capitalize("fulano de tal")          // "Fulano de Tal"
+text.Capitalize("santa bárbara d'oeste")  // "Santa Bárbara d'Oeste"
 
 // Remover acentos
 text.RemoveAccents("São Paulo")  // "Sao Paulo"
@@ -2564,6 +2565,7 @@ import "github.com/brazilian-utils/go/text"
 // Capitalize a name/address
 text.Capitalize("esponja de    aço 60G")  // "Esponja de Aço 60g"
 text.Capitalize("fulano de tal")          // "Fulano de Tal"
+text.Capitalize("santa bárbara d'oeste")  // "Santa Bárbara d'Oeste"
 
 // Remove accents
 text.RemoveAccents("São Paulo")  // "Sao Paulo"
