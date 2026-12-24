@@ -68,7 +68,6 @@
   "isbn.isValid#[null]": "the Go signature does not take this argument: <nil> does not fit string",
   "isbn.parse#[9788533302273]": "the Go signature does not take this argument: 9.788533302273e+12 does not fit string",
   "isbn.parse#[null]": "the Go signature does not take this argument: <nil> does not fit string",
-  "legalProcess.generate#[{\"court\":0}]": "Go reads 0 as a court that was not given",
   "legalProcess.generate#[{\"court\":1.5}]": "the Go signature does not take this argument: 1.5 does not fit int",
   "legalProcess.isValid#[null]": "the Go signature does not take this argument: <nil> does not fit string",
   "municipality.getCodeByName#[{\"municipalityName\":\"São Paulo\",\"stateCode\":35}]": "the Go signature does not take this argument: 35 does not fit string",
