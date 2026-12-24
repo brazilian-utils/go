@@ -1153,7 +1153,7 @@ import "github.com/brazilian-utils/go/municipality"
 m := municipality.GetByCode("3550308")
 fmt.Println(m.Name, m.StateCode)  // "São Paulo" "SP"
 
-// Listar municípios de um estado
+// Listar municípios de um estado (sem diferenciar maiúsculas de minúsculas)
 df := municipality.List("DF")
 fmt.Println(df[0].Name)  // "Brasília"
 
@@ -2441,7 +2441,7 @@ import "github.com/brazilian-utils/go/municipality"
 m := municipality.GetByCode("3550308")
 fmt.Println(m.Name, m.StateCode)  // "São Paulo" "SP"
 
-// List the municipalities of a state
+// List the municipalities of a state (ignoring case)
 df := municipality.List("DF")
 fmt.Println(df[0].Name)  // "Brasília"
 
