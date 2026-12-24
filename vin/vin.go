@@ -1,9 +1,14 @@
 // Package vin validates a Vehicle Identification Number (chassi).
 package vin
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
 const vinSize = 17
+
+var vinRegex = regexp.MustCompile(`^[0-9A-Za-z]{17}$`)
 
 var transliteration = map[byte]int{
 	'A': 1, 'B': 2, 'C': 3, 'D': 4, 'E': 5, 'F': 6, 'G': 7, 'H': 8,
@@ -13,35 +18,48 @@ var transliteration = map[byte]int{
 
 var weights = [vinSize]int{8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2}
 
-// IsValid validates a VIN (chassi) structurally: 17 characters, none of
-// the excluded letters I, O, Q, and the check digit at position 9 (North
-// American rule), case-insensitive. A VIN whose characters are all the
-// same is rejected even when the check digit matches.
-func IsValid(value string) bool {
-	upper := strings.ToUpper(value)
-	if len(upper) != vinSize {
+// IsValidOptions controls IsValid.
+type IsValidOptions struct {
+	// CheckDigit also enforces the North American rules (49 CFR 565.15):
+	// the check digit at position 9 and a model year, at position 10, other
+	// than U, Z and 0. A Brazilian VIN does not have to follow them.
+	CheckDigit bool
+}
+
+// IsValid validates a VIN (chassi): 17 letters and digits, none of the
+// excluded letters I, O and Q, case-insensitive. Whitespace around it is
+// ignored. A VIN whose characters are all the same is rejected. The check
+// digit is only verified with IsValidOptions.CheckDigit.
+func IsValid(value string, opts ...IsValidOptions) bool {
+	trimmed := strings.TrimSpace(value)
+	if !vinRegex.MatchString(trimmed) {
 		return false
 	}
-	if allSame(upper) {
+	vin := strings.ToUpper(trimmed)
+	if allSame(vin) {
 		return false
 	}
 
 	sum := 0
 	for i := 0; i < vinSize; i++ {
-		v, ok := charValue(upper[i])
+		v, ok := charValue(vin[i])
 		if !ok {
 			return false
 		}
 		sum += v * weights[i]
 	}
-
-	remainder := sum % 11
-	expected := byte('0' + remainder)
-	if remainder == 10 {
-		expected = 'X'
+	if len(opts) == 0 || !opts[0].CheckDigit {
+		return true
 	}
 
-	return upper[8] == expected
+	if strings.IndexByte("UZ0", vin[9]) >= 0 {
+		return false
+	}
+	expected := byte('0' + sum%11)
+	if sum%11 == 10 {
+		expected = 'X'
+	}
+	return vin[8] == expected
 }
 
 func charValue(c byte) (int, bool) {

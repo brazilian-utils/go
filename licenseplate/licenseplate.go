@@ -1,75 +1,99 @@
 package licenseplate
 
 import (
-	"fmt"
 	"math/rand"
 	"regexp"
 	"strings"
+
+	"github.com/brazilian-utils/go/helpers"
 )
 
-var oldFormatRegex = regexp.MustCompile(`^[A-Za-z]{3}[0-9]{4}$`)
-var mercosulRegex = regexp.MustCompile(`^[A-Za-z]{3}[0-9][A-Za-z][0-9]{2}$`)
+const (
+	plateSize = 7
 
-// normalizeForValidation trims whitespace and removes the usual separator
-// (a hyphen or an internal space) so a masked plate can be recognized.
-func normalizeForValidation(plate string) string {
-	plate = strings.TrimSpace(plate)
-	plate = strings.ReplaceAll(plate, "-", "")
-	plate = strings.ReplaceAll(plate, " ", "")
-	return plate
+	oldFormat      = "LLLNNNN"
+	mercosulFormat = "LLLNLNN"
+)
+
+var (
+	// maskedRegex accepts separators only between the third character and the
+	// last four.
+	maskedRegex   = regexp.MustCompile(`^[A-Za-z]{3}` + helpers.Separators + `[0-9A-Za-z]{4}$`)
+	oldRegex      = regexp.MustCompile(`^[A-Z]{3}[0-9]{4}$`)
+	mercosulRegex = regexp.MustCompile(`^[A-Z]{3}[0-9][A-Z][0-9]{2}$`)
+
+	headRegex         = regexp.MustCompile(`^[A-Z]{1,3}$`)
+	oldTailRegex      = regexp.MustCompile(`^[0-9]{1,4}$`)
+	mercosulTailRegex = regexp.MustCompile(`^[0-9][A-Z][0-9]{0,2}$`)
+)
+
+// IsValidOptions controls IsValid.
+type IsValidOptions struct {
+	// Format restricts the check to one format: "LLLNNNN" (old) or "LLLNLNN"
+	// (Mercosul). Omitted or unknown, both are accepted.
+	Format string
 }
 
 // IsValid checks if a Brazilian license plate is valid: the old format
-// (ABC1234) or the Mercosul format (ABC1D23), in any case, with or
-// without a hyphen or space.
-func IsValid(plate string) bool {
-	normalized := normalizeForValidation(plate)
-	return isValidOldFormat(normalized) || isValidMercosul(normalized)
+// (ABC1234) or the Mercosul format (ABC1D23), in any case. Whitespace around
+// the plate is ignored and separators (whitespace, '.', '-' and '/') are
+// accepted only between the third character and the last four.
+func IsValid(plate string, opts ...IsValidOptions) bool {
+	format := GetFormat(plate)
+	if len(opts) > 0 && (opts[0].Format == oldFormat || opts[0].Format == mercosulFormat) {
+		return format == opts[0].Format
+	}
+	return format != ""
 }
 
 // GetFormat returns the format of a license plate:
 // "LLLNNNN" for old format, "LLLNLNN" for Mercosul, or empty string if invalid.
 func GetFormat(plate string) string {
-	normalized := normalizeForValidation(plate)
-	if isValidOldFormat(normalized) {
-		return "LLLNNNN"
+	if !maskedRegex.MatchString(strings.TrimSpace(plate)) {
+		return ""
 	}
-	if isValidMercosul(normalized) {
-		return "LLLNLNN"
+	parsed := Parse(plate)
+	switch {
+	case oldRegex.MatchString(parsed):
+		return oldFormat
+	case mercosulRegex.MatchString(parsed):
+		return mercosulFormat
 	}
 	return ""
 }
 
-// Format formats a license plate into the correct display pattern.
-// Old format gets a dash: "ABC-1234". Mercosul gets uppercased: "ABC1E34".
-// Returns empty string if the input is not a valid plate.
+// Format formats a license plate in upper case. Old format gets a dash:
+// "ABC-1234". Mercosul has no separator: "ABC1E34". A partial plate is
+// formatted as far as it goes ("abc1" gives "ABC-1") and characters other than
+// letters and digits are dropped. Returns empty string if the value cannot
+// start a valid plate.
 func Format(plate string) string {
-	normalized := normalizeForValidation(plate)
-	upper := strings.ToUpper(normalized)
-	if isValidOldFormat(normalized) {
-		return upper[:3] + "-" + upper[3:]
+	parsed := Parse(plate)
+	head, tail := parsed, ""
+	if len(parsed) > 3 {
+		head, tail = parsed[:3], parsed[3:]
 	}
-	if isValidMercosul(normalized) {
-		return upper
+	switch {
+	case !headRegex.MatchString(head):
+		return ""
+	case tail == "", mercosulTailRegex.MatchString(tail):
+		return parsed
+	case oldTailRegex.MatchString(tail):
+		return head + "-" + tail
 	}
 	return ""
 }
 
 // ConvertToMercosul converts an old format plate (LLLNNNN) to Mercosul (LLLNLNN).
 // The 5th character (second digit) is converted to a letter (0→A, 1→B, ..., 9→J).
-// Accepts the plate bare or with a hyphen mask. Returns empty string if the
-// input is not a valid old format plate.
+// Accepts the plate as IsValid does. Returns empty string if the input is not a
+// valid old format plate.
 func ConvertToMercosul(plate string) string {
-	normalized := normalizeForValidation(plate)
-	if !isValidOldFormat(normalized) {
+	if GetFormat(plate) != oldFormat {
 		return ""
 	}
-
-	upper := strings.ToUpper(normalized)
-	fifthChar := rune(upper[4])
-	letter := 'A' + (fifthChar - '0')
-
-	return fmt.Sprintf("%s%c%s", upper[:4], letter, upper[5:])
+	parsed := Parse(plate)
+	return parsed[:4] + string('A'+parsed[4]-'0') + parsed[5:]
 }
 
 // RemoveSymbols removes the formatting symbol ('-'), keeping everything
@@ -78,45 +102,38 @@ func RemoveSymbols(value string) string {
 	return strings.ReplaceAll(value, "-", "")
 }
 
-// Parse removes separators from a license plate, upper-cases it and caps
-// it to 7 characters.
+// Parse keeps only the ASCII letters and digits of a license plate,
+// upper-cased and capped to 7 characters.
 func Parse(value string) string {
-	cleaned := RemoveSymbols(value)
-	upper := strings.ToUpper(cleaned)
-	if len(upper) > 7 {
-		upper = upper[:7]
+	parsed := helpers.OnlyAlphanumeric(value)
+	if len(parsed) > plateSize {
+		parsed = parsed[:plateSize]
 	}
-	return upper
+	return parsed
 }
 
 // Generate generates a random license plate in the given format.
 // format must be "LLLNLNN" (Mercosul, the default) or "LLLNNNN" (old
-// format); any other value falls back to the default.
+// format); any other value falls back to the default. The fifth character of
+// a Mercosul plate is drawn from K to Z: A to J are only given to converted old
+// format plates (Resolução CONTRAN nº 969/2022, Anexo II).
 func Generate(format ...string) string {
-	f := "LLLNLNN"
-	if len(format) > 0 {
-		requested := strings.ToUpper(format[0])
-		if requested == "LLLNLNN" || requested == "LLLNNNN" {
-			f = requested
-		}
+	f := mercosulFormat
+	if len(format) > 0 && format[0] == oldFormat {
+		f = oldFormat
 	}
 
-	letters := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-	var buf strings.Builder
-	for _, ch := range f {
-		if ch == 'L' {
-			buf.WriteByte(letters[rand.Intn(len(letters))])
-		} else {
-			buf.WriteByte(byte('0' + rand.Intn(10)))
+	const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	plate := make([]byte, plateSize)
+	for i := range plate {
+		switch {
+		case f[i] == 'N':
+			plate[i] = byte('0' + rand.Intn(10))
+		case i == 4:
+			plate[i] = letters[10+rand.Intn(len(letters)-10)]
+		default:
+			plate[i] = letters[rand.Intn(len(letters))]
 		}
 	}
-	return buf.String()
-}
-
-func isValidOldFormat(plate string) bool {
-	return oldFormatRegex.MatchString(plate)
-}
-
-func isValidMercosul(plate string) bool {
-	return mercosulRegex.MatchString(plate)
+	return string(plate)
 }

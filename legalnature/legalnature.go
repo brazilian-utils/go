@@ -1,9 +1,8 @@
 package legalnature
 
 import (
-	"bytes"
-	"fmt"
 	"math/rand"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -12,35 +11,31 @@ import (
 
 const codeSize = 4
 
-// normalize strips non-digit characters and validates the code is 4 digits.
-func normalize(code string) string {
-	digits := helpers.OnlyNumbers(code)
-	if len(digits) != codeSize {
+var codeRegex = regexp.MustCompile(`^\d{3}` + helpers.Separators + `\d$`)
+
+// normalize accepts the 4 digits, the "NNN-N" mask (any separators between the
+// groups) or a non-negative integer.
+func normalize(value interface{}) string {
+	raw, ok := helpers.LookupString(value)
+	if !ok || !codeRegex.MatchString(strings.TrimSpace(raw)) {
 		return ""
 	}
-	return digits
+	return helpers.OnlyNumbers(raw)
 }
 
-// IsValid checks if a string corresponds to a valid Natureza Jurídica code.
-// Accepts formats "NNNN" or "NNN-N". The 92 codes in force are accepted,
-// plus the retired codes this dataset knows about.
-func IsValid(code string) bool {
-	normalized := normalize(code)
-	if normalized == "" {
-		return false
-	}
-	_, ok := byCode[normalized]
+// IsValid checks if a value corresponds to a valid Natureza Jurídica code.
+// Accepts the 4 digits, the "NNN-N" mask, with any separators (whitespace, '.',
+// '-' and '/') after the third digit only, or a non-negative integer. The 92
+// codes in force are accepted, plus the retired codes this dataset knows about.
+func IsValid(code interface{}) bool {
+	_, ok := byCode[normalize(code)]
 	return ok
 }
 
 // GetDescription retrieves the description of a Natureza Jurídica code.
 // Returns empty string if the code is not found.
 func GetDescription(code string) string {
-	normalized := normalize(code)
-	if normalized == "" {
-		return ""
-	}
-	return byCode[normalized].Description
+	return byCode[normalize(code)].Description
 }
 
 // ListAll returns a copy of the in-force Natureza Jurídica table
@@ -62,32 +57,26 @@ type ListOptions struct {
 // Only the 92 codes in force by default; opts[0].IncludeRetired also
 // includes the retired ones.
 func List(opts ...ListOptions) map[string]string {
-	includeRetired := len(opts) > 0 && opts[0].IncludeRetired
-
-	result := make(map[string]string, len(inForce)+len(retired))
-	for _, ln := range inForce {
-		result[ln.Code] = ln.Description
+	list := inForce
+	if len(opts) > 0 && opts[0].IncludeRetired {
+		list = all
 	}
-	if includeRetired {
-		for _, ln := range retired {
-			result[ln.Code] = ln.Description
-		}
+
+	result := make(map[string]string, len(list))
+	for _, ln := range list {
+		result[ln.Code] = ln.Description
 	}
 	return result
 }
 
-// Get looks a legal nature code up; returns nil for an unknown code.
-func Get(value string) *LegalNature {
-	normalized := normalize(value)
-	if normalized == "" {
-		return nil
-	}
-	ln, ok := byCode[normalized]
+// Get looks a legal nature code up, in the forms IsValid accepts; returns nil
+// for an unknown code.
+func Get(value interface{}) *LegalNature {
+	ln, ok := byCode[normalize(value)]
 	if !ok {
 		return nil
 	}
-	copied := ln
-	return &copied
+	return &ln
 }
 
 // ListByCategoryOptions controls ListByCategory.
@@ -97,35 +86,30 @@ type ListByCategoryOptions struct {
 }
 
 // ListByCategory returns every legal nature of a CONCLA category (the
-// first digit of the code), sorted by code. category may be a numeric
-// string or the digit itself; a full code (e.g. "2062") is not a category
-// and returns an empty list.
-func ListByCategory(category string, opts ...ListByCategoryOptions) []LegalNature {
-	includeRetired := len(opts) > 0 && opts[0].IncludeRetired
-
-	category = strings.TrimSpace(category)
-	if len(category) != 1 || category[0] < '0' || category[0] > '9' {
-		return []LegalNature{}
-	}
-
+// first digit of the code), sorted by code. category is the digit, as a string
+// or as an integer; anything else, such as a full code ("2062") or a padded
+// value (" 2"), is not a category and returns an empty list.
+func ListByCategory(category interface{}, opts ...ListByCategoryOptions) []LegalNature {
 	result := make([]LegalNature, 0)
-	for _, ln := range inForce {
-		if len(ln.Code) > 0 && string(ln.Code[0]) == category {
-			result = append(result, ln)
-		}
+	digit, ok := helpers.LookupString(category)
+	if !ok || len(digit) != 1 {
+		return result
 	}
-	if includeRetired {
-		for _, ln := range retired {
-			if len(ln.Code) > 0 && string(ln.Code[0]) == category {
-				result = append(result, ln)
-			}
+
+	list := inForce
+	if len(opts) > 0 && opts[0].IncludeRetired {
+		list = all
+	}
+	for _, ln := range list {
+		if strings.HasPrefix(ln.Code, digit) {
+			result = append(result, ln)
 		}
 	}
 	return result
 }
 
 // ListByCategoryNumber is a convenience overload of ListByCategory for a
-// numeric category (as the contract's "string | number" parameter allows).
+// numeric category; ListByCategory accepts it too.
 func ListByCategoryNumber(category int, opts ...ListByCategoryOptions) []LegalNature {
 	return ListByCategory(strconv.Itoa(category), opts...)
 }
@@ -138,38 +122,14 @@ type FormatOptions struct {
 
 // Format formats a legal nature code as "NNN-N", masking as far as the
 // digits go.
-func Format(value string, opts ...FormatOptions) string {
-	digits := helpers.OnlyNumbers(value)
-	if len(opts) > 0 && opts[0].Pad && digits != "" {
-		if len(digits) < codeSize {
-			digits = strings.Repeat("0", codeSize-len(digits)) + digits
-		}
-	}
-	if len(digits) > codeSize {
-		digits = digits[:codeSize]
-	}
-	if digits == "" {
-		return ""
-	}
-
-	buf := bytes.Buffer{}
-	for i, c := range digits {
-		if i == 3 {
-			buf.WriteString("-")
-		}
-		buf.WriteString(fmt.Sprintf("%c", c))
-	}
-	return buf.String()
+func Format(value interface{}, opts ...FormatOptions) string {
+	return helpers.MaskDigits(value, "000-0", len(opts) > 0 && opts[0].Pad)
 }
 
 // Parse removes legal nature formatting and keeps only digits, capped to
 // 4 digits.
-func Parse(value string) string {
-	digits := helpers.OnlyNumbers(value)
-	if len(digits) > codeSize {
-		digits = digits[:codeSize]
-	}
-	return digits
+func Parse(value interface{}) string {
+	return helpers.ParseDigits(value, codeSize)
 }
 
 // Generate generates a random valid legal nature code, drawn only among

@@ -19,25 +19,28 @@ var processRegex = regexp.MustCompile(`^` + strings.Join([]string{
 // the council of the segment.
 type segment struct {
 	name      string
-	tribunals func(tr int) bool
+	tribunals []int
 }
 
-func between(first, last int, others ...int) func(int) bool {
-	return func(tr int) bool {
-		return tr >= first && tr <= last || helpers.ContainsInt(others, tr)
+// codes lists every code from first to last, followed by others.
+func codes(first, last int, others ...int) []int {
+	var list []int
+	for tr := first; tr <= last; tr++ {
+		list = append(list, tr)
 	}
+	return append(list, others...)
 }
 
 var segments = map[string]segment{
-	"1": {"supreme-federal-court", between(0, 0)},
-	"2": {"national-council-of-justice", between(0, 0)},
-	"3": {"superior-court-of-justice", between(0, 0)},
-	"4": {"federal", between(1, 6, 90)},
-	"5": {"labor", between(0, 24, 90)},
-	"6": {"electoral", between(0, 27)},
-	"7": {"military", between(0, 12)},
-	"8": {"state", between(1, 27)},
-	"9": {"state-military", between(13, 13, 21, 26)},
+	"1": {"supreme-federal-court", codes(0, 0)},
+	"2": {"national-council-of-justice", codes(0, 0)},
+	"3": {"superior-court-of-justice", codes(0, 0)},
+	"4": {"federal", codes(1, 6, 90)},
+	"5": {"labor", codes(0, 24, 90)},
+	"6": {"electoral", codes(0, 27)},
+	"7": {"military", codes(0, 12)},
+	"8": {"state", codes(1, 27)},
+	"9": {"state-military", codes(13, 13, 21, 26)},
 }
 
 // Info is the parsed legal process ID.
@@ -59,12 +62,8 @@ type Info struct {
 	OriginUnit string `json:"originUnit"`
 }
 
-// GetInfo parses a legal process ID into its fields; returns nil when the
-// format, the checksum or the tribunal is not valid. It differs from
-// IsValid: the tribunals are the ones of Resolução CNJ nº 65/2008 (IsValid
-// has the Supreme Federal Court under 01, for instance, and not under 00),
-// the unit of origin is not checked, and whitespace and '/' are accepted
-// between the groups too.
+// GetInfo parses a legal process ID into its fields; returns nil when it is not
+// valid (see IsValid).
 func GetInfo(value string) *Info {
 	trimmed := strings.TrimSpace(value)
 	if !processRegex.MatchString(trimmed) {
@@ -80,7 +79,7 @@ func GetInfo(value string) *Info {
 	if !ok {
 		return nil
 	}
-	if tr, _ := strconv.Atoi(tribunalCode); !seg.tribunals(tr) {
+	if tr, _ := strconv.Atoi(tribunalCode); !helpers.ContainsInt(seg.tribunals, tr) {
 		return nil
 	}
 
