@@ -39,8 +39,14 @@ type GenerateOptions struct {
 	// Year sets the AAAA field, from the current year to 9999 (default: the
 	// current year).
 	Year int
+	// HasYear reports whether Year was explicitly set, so that 0 is out of
+	// range instead of the default.
+	HasYear bool
 	// Court sets the segment J, 1 to 9 (default: random).
 	Court int
+	// HasCourt reports whether Court was explicitly set, so that 0 is out of
+	// range instead of the default.
+	HasCourt bool
 }
 
 // Generate generates a random valid legal process ID (20 digits,
@@ -54,11 +60,11 @@ func Generate(opts ...GenerateOptions) string {
 
 	currentYear := time.Now().Year()
 	year := o.Year
-	if year == 0 {
+	if year == 0 && !o.HasYear {
 		year = currentYear
 	}
 	court := o.Court
-	if court == 0 {
+	if court == 0 && !o.HasCourt {
 		court = rand.Intn(len(segments)) + 1
 	}
 	seg, ok := segments[strconv.Itoa(court)]
