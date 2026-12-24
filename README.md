@@ -321,6 +321,7 @@ import "github.com/brazilian-utils/go/email"
 email.IsValid("user@example.com")  // true
 email.IsValid("invalid.email")     // false
 email.IsValid(".user@example.com") // false (começa com ponto)
+email.IsValid("us..er@example.com") // false (ponto repetido)
 ```
 
 ---
@@ -1614,6 +1615,7 @@ import "github.com/brazilian-utils/go/email"
 email.IsValid("user@example.com")  // true
 email.IsValid("invalid.email")     // false
 email.IsValid(".user@example.com") // false (starts with dot)
+email.IsValid("us..er@example.com") // false (repeated dot)
 ```
 
 ---
