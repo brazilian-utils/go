@@ -1031,14 +1031,14 @@ bank.List()
 
 ### Bank Account
 
-Validação de conta bancária brasileira: código do banco, agência, conta e dígito verificador. Implementação parcial (ver documentação do pacote para o que é coberto).
+Validação de conta bancária brasileira: código do banco, agência, conta e dígito verificador. Nove bancos têm o cálculo do próprio dígito, os que não publicam o cálculo são conferidos só pela estrutura e os demais usam módulo 10 ou 11.
 
 ```go
 import "github.com/brazilian-utils/go/bankaccount"
 
 // Validar conta bancária
 bankaccount.IsValid(bankaccount.IsValidParams{
-    BankCode: "341", Agency: "1234", Account: "123456", Digit: "X",
+    BankCode: "341", Agency: "2545", Account: "02366", Digit: "1",
 })  // true
 ```
 
@@ -2321,14 +2321,14 @@ bank.List()
 
 ### Bank Account
 
-Validation of a Brazilian bank account: bank code, agency, account and check digit. This is a partial implementation (see the package doc for what's covered).
+Validation of a Brazilian bank account: bank code, agency, account and check digit. Nine banks have their own check digit algorithm, the ones that publish none are checked by structure only and the others use modulus 10 or 11.
 
 ```go
 import "github.com/brazilian-utils/go/bankaccount"
 
 // Validate a bank account
 bankaccount.IsValid(bankaccount.IsValidParams{
-    BankCode: "341", Agency: "1234", Account: "123456", Digit: "X",
+    BankCode: "341", Agency: "2545", Account: "02366", Digit: "1",
 })  // true
 ```
 
