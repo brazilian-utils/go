@@ -271,10 +271,10 @@ currency.FormatCurrency(1234.56)  // "R$ 1.234,56"
 currency.FormatCurrency(1000000.00)  // "R$ 1.000.000,00"
 
 // Converter para texto (português)
-currency.ConvertRealToText(1234.56)  // "Mil duzentos e trinta e quatro reais e cinquenta e seis centavos"
-currency.ConvertRealToText(1.00)     // "Um real"
-currency.ConvertRealToText(0.50)     // "Cinquenta centavos"
-currency.ConvertRealToText(-100.00)  // "Menos cem reais"
+currency.ConvertRealToText(1234.56)  // "mil duzentos e trinta e quatro reais e cinquenta e seis centavos"
+currency.ConvertRealToText(1.00)     // "um real"
+currency.ConvertRealToText(0.50)     // "cinquenta centavos"
+currency.ConvertRealToText(-100.00)  // "menos cem reais"
 ```
 
 ---
@@ -1561,10 +1561,10 @@ currency.FormatCurrency(1234.56)  // "R$ 1.234,56"
 currency.FormatCurrency(1000000.00)  // "R$ 1.000.000,00"
 
 // Convert to text (Portuguese)
-currency.ConvertRealToText(1234.56)  // "Mil duzentos e trinta e quatro reais e cinquenta e seis centavos"
-currency.ConvertRealToText(1.00)     // "Um real"
-currency.ConvertRealToText(0.50)     // "Cinquenta centavos"
-currency.ConvertRealToText(-100.00)  // "Menos cem reais"
+currency.ConvertRealToText(1234.56)  // "mil duzentos e trinta e quatro reais e cinquenta e seis centavos"
+currency.ConvertRealToText(1.00)     // "um real"
+currency.ConvertRealToText(0.50)     // "cinquenta centavos"
+currency.ConvertRealToText(-100.00)  // "menos cem reais"
 ```
 
 ---

@@ -13,12 +13,12 @@ var formatTests = []struct {
 }{
 	{1234.56, "R$ 1.234,56"},
 	{0, "R$ 0,00"},
-	{-9876.54, "R$ -9.876,54"},
+	{-9876.54, "-R$ 9.876,54"},
 	{1000000.00, "R$ 1.000.000,00"},
 	{0.99, "R$ 0,99"},
 	{1.00, "R$ 1,00"},
 	{123456789.01, "R$ 123.456.789,01"},
-	{-0.01, "R$ -0,01"},
+	{-0.01, "-R$ 0,01"},
 }
 
 func TestFormatCurrency(t *testing.T) {
@@ -103,6 +103,23 @@ var formatValueTests = []struct {
 	{"1234.56", "1.234,56"},
 	{"1.234,56", "1.234,56"},
 	{"R$ 1.234,56", "1.234,56"},
+	{"R$ 1.234", "1.234,00"},
+	{"123456", "123.456,00"},
+	{"-1234", "-1.234,00"},
+	{"abc", "0,00"},
+	{"", "0,00"},
+	{nil, "0,00"},
+	{5, "5,00"},
+	{uint8(5), "5,00"},
+	{float32(0.5), "0,50"},
+	{1.005, "1,01"},
+	{0.125, "0,13"},
+	{-0.125, "-0,13"},
+	{1e21, "1.000.000.000.000.000.000.000,00"},
+	{math.NaN(), ""},
+	{math.Inf(-1), ""},
+	{[]int{1}, ""},
+	{struct{}{}, ""},
 }
 
 func TestFormat(t *testing.T) {
@@ -125,12 +142,66 @@ var parseTests = []struct {
 	{"0,00", 0},
 	{"1234", 12.34},
 	{"", 0},
+	{"R$ 1.234", 1234},
+	{"R$ 1.000.000", 1000000},
+	{"1.059", 1059},
+	{"1,234.56", 1234.56},
+	{"1.5", 1.5},
+	{"1,", 1},
+	{",5", 0.5},
+	{"R$ -12", -0.12},
+	{"1,00-", 1},
+	{"-0,00", 0},
+	{".", 0},
+	{"abc", 0},
 }
 
 func TestParse(t *testing.T) {
 	for _, table := range parseTests {
 		if res := currency.Parse(table.input); res != table.expected {
 			t.Errorf("Failing for %v \t Expected: %v | Received: %v", table.input, table.expected, res)
+		}
+	}
+}
+
+func TestParsePrecision(t *testing.T) {
+	tests := []struct {
+		input     string
+		precision int
+		expected  float64
+	}{
+		{"1234", 0, 1234},
+		{"1234", 3, 1.234},
+		{"1,234", 3, 1.234},
+		{"1,234", 2, 1234},
+		{"1,5", 0, 1.5},
+		{"R$ 150", -1, 150},
+	}
+	for _, table := range tests {
+		opts := currency.ParseCurrencyOptions{Precision: table.precision, HasPrecision: true}
+		if res := currency.Parse(table.input, opts); res != table.expected {
+			t.Errorf("Failing for %v %+v \t Expected: %v | Received: %v", table.input, opts, table.expected, res)
+		}
+	}
+}
+
+func TestFormatOptions(t *testing.T) {
+	tests := []struct {
+		input    interface{}
+		opts     currency.FormatCurrencyOptions
+		expected string
+	}{
+		{1234.5, currency.FormatCurrencyOptions{Symbol: true}, "R$ 1.234,50"},
+		{-10.1, currency.FormatCurrencyOptions{Symbol: true}, "-R$ 10,10"},
+		{"-R$ 1,00", currency.FormatCurrencyOptions{Symbol: true}, "-R$ 1,00"},
+		{0.5, currency.FormatCurrencyOptions{HasPrecision: true}, "1"},
+		{"1,234", currency.FormatCurrencyOptions{Precision: 3, HasPrecision: true}, "1,234"},
+		{1.5, currency.FormatCurrencyOptions{Precision: -1, HasPrecision: true}, "2"},
+		{1.5, currency.FormatCurrencyOptions{Precision: 21, HasPrecision: true}, "1,50000000000000000000"},
+	}
+	for _, table := range tests {
+		if res := currency.Format(table.input, table.opts); res != table.expected {
+			t.Errorf("Failing for %v %+v \t Expected: %v | Received: %v", table.input, table.opts, table.expected, res)
 		}
 	}
 }
@@ -167,7 +238,7 @@ var formatCurrencyNegativeZeroTests = []struct {
 	expected string
 }{
 	{-0.001, "R$ 0,00"},
-	{-0.006, "R$ -0,01"},
+	{-0.006, "-R$ 0,01"},
 }
 
 func TestFormatCurrencyNegativeZero(t *testing.T) {
@@ -185,6 +256,11 @@ var convertNegativeZeroTests = []struct {
 	{-0.001, "zero reais"},
 	{-0.009, "zero reais"},
 	{-0.01, "menos um centavo"},
+	{0.009999999, "zero reais"},
+	{1.15, "um real e quinze centavos"},
+	{0.57, "cinquenta e sete centavos"},
+	{1.999999999, "um real e noventa e nove centavos"},
+	{100000000000000.02, "cem trilhões de reais"},
 	{999_999_999_999_999, "novecentos e noventa e nove trilhões novecentos e noventa e nove bilhões novecentos e noventa e nove milhões novecentos e noventa e nove mil novecentos e noventa e nove reais"},
 	{1_000_000_000_000_000, ""},
 	{-1_000_000_000_000_000, ""},

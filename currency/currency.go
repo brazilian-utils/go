@@ -1,10 +1,18 @@
 package currency
 
 import (
-	"fmt"
 	"math"
+	"math/big"
+	"reflect"
 	"strconv"
 	"strings"
+
+	"github.com/brazilian-utils/go/helpers"
+)
+
+const (
+	defaultPrecision = 2
+	maxPrecision     = 20
 )
 
 // FormatCurrencyOptions controls currency.Format.
@@ -17,54 +25,50 @@ type FormatCurrencyOptions struct {
 	Symbol bool
 }
 
-// FormatCurrency formats a float64 value as Brazilian currency "X.XXX,XX"
-// (no currency symbol by default). Returns empty string for NaN or Inf values.
+// FormatCurrency formats a float64 value as Brazilian currency "R$ X.XXX,XX".
+// Returns empty string for NaN or Inf values.
 //
 // Deprecated: kept for backward compatibility; prefer Format.
 func FormatCurrency(value float64) string {
-	return formatFloat(value, 2, true)
+	return formatFloat(value, defaultPrecision, true)
 }
 
-// Format formats a value (string or number) in the BRL pattern "1.234,56".
-// A string is parsed the same way Parse reads it. Returns an empty string
-// for a non-finite or unparsable value.
+// Format formats a value (string or number of any type) in the BRL pattern
+// "1.234,56". A string is read as Parse reads it, except that a value without
+// any separator is whole units ("1234" gives "1.234,00"); nil is 0. Halves are
+// rounded away from zero. Returns an empty string for a value that is not
+// finite or not a number.
 func Format(value interface{}, opts ...FormatCurrencyOptions) string {
-	precision := 2
+	precision := defaultPrecision
 	symbol := false
 	if len(opts) > 0 {
 		symbol = opts[0].Symbol
 		if opts[0].HasPrecision {
-			precision = opts[0].Precision
+			precision = clampPrecision(opts[0].Precision)
 		}
-	}
-	if precision < 0 {
-		precision = 0
-	}
-	if precision > 20 {
-		precision = 20
 	}
 
 	var f float64
-	switch v := value.(type) {
-	case float64:
-		f = v
-	case float32:
-		f = float64(v)
-	case int:
-		f = float64(v)
-	case int64:
-		f = float64(v)
-	case string:
-		parsed, ok := parseAmount(v, precision)
-		if !ok {
+	if s, ok := value.(string); ok {
+		f = parseDecimal(s, 0, max(defaultPrecision, precision))
+	} else if value != nil {
+		v := reflect.ValueOf(value)
+		switch {
+		case v.CanInt():
+			f = float64(v.Int())
+		case v.CanUint():
+			f = float64(v.Uint())
+		case v.CanFloat():
+			f = v.Float()
+		default:
 			return ""
 		}
-		f = parsed
-	default:
-		return ""
 	}
-
 	return formatFloat(f, precision, symbol)
+}
+
+func clampPrecision(precision int) int {
+	return min(max(precision, 0), maxPrecision)
 }
 
 func formatFloat(value float64, precision int, symbol bool) string {
@@ -72,45 +76,35 @@ func formatFloat(value float64, precision int, symbol bool) string {
 		return ""
 	}
 
-	s := strconv.FormatFloat(value, 'f', precision, 64)
+	// Round the number as it is written (1.005 is 1.01), not its binary value.
+	written, _ := new(big.Rat).SetString(shortest(math.Abs(value)))
+	s := written.FloatString(precision)
+	intPart, decPart, _ := strings.Cut(s, ".")
 
-	var intPart, decPart string
-	if dotIdx := strings.Index(s, "."); dotIdx >= 0 {
-		intPart = s[:dotIdx]
-		decPart = s[dotIdx+1:]
-	} else {
-		intPart = s
-	}
-
-	negative := strings.HasPrefix(intPart, "-")
-	if negative {
-		intPart = intPart[1:]
-		// A value that rounds to zero has no sign.
-		negative = strings.ContainsAny(s, "123456789")
-	}
-
-	// Insert thousand separators (dots in Brazilian format)
 	var buf strings.Builder
+	// A value that rounds to zero has no sign.
+	if value < 0 && strings.ContainsAny(s, "123456789") {
+		buf.WriteByte('-')
+	}
+	if symbol {
+		buf.WriteString("R$ ")
+	}
+	// Insert thousand separators (dots in Brazilian format)
 	for i, c := range intPart {
 		if i > 0 && (len(intPart)-i)%3 == 0 {
 			buf.WriteByte('.')
 		}
 		buf.WriteRune(c)
 	}
-
-	prefix := ""
-	if symbol {
-		prefix = "R$ "
-	}
-	if negative {
-		prefix += "-"
-	}
-
-	result := prefix + buf.String()
 	if decPart != "" {
-		result += "," + decPart
+		buf.WriteString("," + decPart)
 	}
-	return result
+	return buf.String()
+}
+
+// shortest writes a number with the fewest digits that read back as it.
+func shortest(value float64) string {
+	return strconv.FormatFloat(value, 'f', -1, 64)
 }
 
 // ParseCurrencyOptions controls currency.Parse.
@@ -122,118 +116,76 @@ type ParseCurrencyOptions struct {
 }
 
 // Parse parses a BRL amount string (e.g. "R$ 1.234,56") into a float64.
-// A value with no separator is read as cents (divided by 10^precision).
-// Returns 0 for an empty string.
+//
+// The last '.' or ',' is the decimal separator when at most 2 digits (or
+// precision, if greater) follow it; any other is a thousands separator, so
+// "1.234" is 1234. A value with no separator is read as cents (divided by
+// 10^precision). A '-' before the first digit makes the amount negative.
+// Returns 0 for a string without digits.
 func Parse(value string, opts ...ParseCurrencyOptions) float64 {
-	precision := 2
+	precision := defaultPrecision
 	if len(opts) > 0 && opts[0].HasPrecision {
-		precision = opts[0].Precision
+		precision = clampPrecision(opts[0].Precision)
 	}
-	f, _ := parseAmount(value, precision)
-	return f
+	return parseDecimal(value, precision, max(defaultPrecision, precision))
 }
 
-// parseAmount implements the currency.parse contract.
-func parseAmount(value string, precision int) (float64, bool) {
-	s := strings.TrimSpace(value)
-	if s == "" {
-		return 0, true
-	}
-
-	// Strip everything except digits, '.', ',' and a leading '-'.
-	var cleaned strings.Builder
-	for _, r := range s {
-		if r >= '0' && r <= '9' || r == '.' || r == ',' {
-			cleaned.WriteRune(r)
-		}
-	}
-	s = cleaned.String()
-
-	negative := strings.Contains(value, "-")
-
-	maxDecDigits := precision
-	if maxDecDigits < 2 {
-		maxDecDigits = 2
-	}
-
-	// Find the last '.' or ',' that plausibly acts as the decimal separator:
-	// followed only by 1..maxDecDigits digits until the end of the string.
-	decimalSepIdx := -1
-	for i := len(s) - 1; i >= 0; i-- {
-		if s[i] == '.' || s[i] == ',' {
-			trailing := len(s) - i - 1
-			if trailing >= 1 && trailing <= maxDecDigits {
-				decimalSepIdx = i
-			}
-			break
+// parseDecimal reads a decimal number in the Brazilian or in the American
+// notation. A number without separators counts minor units (cents when
+// minorUnits is 2).
+func parseDecimal(value string, minorUnits, maxFractionDigits int) float64 {
+	var number strings.Builder
+	negative := false
+	for _, r := range value {
+		switch {
+		case r >= '0' && r <= '9', r == '.', r == ',':
+			number.WriteRune(r)
+		case r == '-' && !strings.ContainsAny(number.String(), "0123456789"):
+			negative = true
 		}
 	}
 
-	var intStr, decStr string
-	if decimalSepIdx >= 0 {
-		intStr = s[:decimalSepIdx]
-		decStr = s[decimalSepIdx+1:]
-	} else {
-		intStr = s
-		decStr = ""
+	digits := number.String()
+	fraction := ""
+	separator := strings.LastIndexAny(digits, ".,")
+	if separator >= 0 && len(digits)-separator-1 <= maxFractionDigits {
+		digits, fraction = digits[:separator], digits[separator+1:]
+	}
+	digits = strings.NewReplacer(".", "", ",", "").Replace(digits)
+	if digits == "" && fraction == "" {
+		return 0
 	}
 
-	// Remove remaining separators (thousands grouping) from the integer part.
-	intStr = strings.ReplaceAll(intStr, ".", "")
-	intStr = strings.ReplaceAll(intStr, ",", "")
-
-	if intStr == "" && decStr == "" {
-		return 0, true
+	// Out of range gives +Inf, the only possible error.
+	result, _ := strconv.ParseFloat(digits+"."+fraction, 64)
+	if separator < 0 {
+		result /= math.Pow10(minorUnits)
 	}
-
-	if decimalSepIdx < 0 {
-		// No separator at all: the whole digit string is read as cents.
-		n, err := strconv.ParseFloat(intStr, 64)
-		if err != nil {
-			return 0, false
-		}
-		result := n / math.Pow10(precision)
-		if negative {
-			result = -result
-		}
-		return result, true
+	if negative && result != 0 {
+		return -result
 	}
-
-	combined := intStr + "." + decStr
-	n, err := strconv.ParseFloat(combined, 64)
-	if err != nil {
-		return 0, false
-	}
-	if negative {
-		n = -n
-	}
-	return n, true
+	return result
 }
 
 // ConvertRealToText converts a monetary value in Brazilian Reais to its
 // Portuguese text representation. Values are truncated to 2 decimal places.
+// Above 90 trillion a float64 does not hold cents, so they are left out.
 // Returns empty string for NaN, Inf, or values from 1 quadrillion on.
 func ConvertRealToText(value float64) string {
-	if math.IsNaN(value) || math.IsInf(value, 0) {
-		return ""
-	}
-
-	if math.Abs(value) >= 1_000_000_000_000_000 {
-		return ""
-	}
-
-	negative := value < 0
 	abs := math.Abs(value)
+	if math.IsNaN(value) || abs >= 1_000_000_000_000_000 {
+		return ""
+	}
+	negative := value < 0
 
-	// Truncate to 2 decimal places using string formatting to avoid
-	// floating-point precision issues (mirrors Python's ROUND_DOWN).
-	s := fmt.Sprintf("%.4f", abs)
-	dotIdx := strings.Index(s, ".")
-	intStr := s[:dotIdx]
-	decStr := s[dotIdx+1 : dotIdx+3]
-
-	reais, _ := strconv.ParseInt(intStr, 10, 64)
-	centavos, _ := strconv.Atoi(decStr)
+	// Take the cents from the number as it is written, since a multiplication
+	// by 100 is not exact.
+	whole, fraction, _ := strings.Cut(shortest(abs), ".")
+	reais, _ := strconv.ParseInt(whole, 10, 64)
+	centavos := 0
+	if abs*100 <= helpers.MaxSafeInteger {
+		centavos, _ = strconv.Atoi((fraction + "00")[:2])
+	}
 
 	var parts []string
 
