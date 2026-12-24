@@ -8,6 +8,8 @@ import (
 	"github.com/brazilian-utils/go/helpers"
 )
 
+//go:generate go run ../internal/generate/areacode
+
 //go:embed municipalities.json
 var rawMunicipalities []byte
 
