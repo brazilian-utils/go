@@ -179,14 +179,16 @@ import "github.com/brazilian-utils/go/cep"
 
 // Validar CEP
 cep.IsValid("01310100")  // true
-cep.IsValid("01310-100")  // false (deve conter apenas dígitos)
+cep.IsValid("01310-100")  // true (espaços, ".", "-" e "/" são ignorados)
+cep.IsValid(20040020)  // true (aceita números inteiros)
 
 // Formatar CEP
 cep.Format("01310100")  // "01310-100"
-cep.Format("0131010")  // "" (inválido, retorna vazio)
+cep.Format("0131010")  // "01310-10" (até onde há dígitos)
+cep.Format(1310100, cep.FormatOptions{Pad: true})  // "01310-100" (completa com zeros)
 
 // Gerar CEP aleatório
-cep.Generate()  // "12345678" (aleatório)
+cep.Generate()  // "12345678" (aleatório, dentro das faixas dos Correios)
 
 // Buscar endereço pelo CEP (usa a API ViaCEP)
 addr, err := cep.GetAddressFromCEP("01310100")
@@ -1473,14 +1475,16 @@ import "github.com/brazilian-utils/go/cep"
 
 // Validate CEP
 cep.IsValid("01310100")  // true
-cep.IsValid("01310-100")  // false (must be digits only)
+cep.IsValid("01310-100")  // true (whitespace, ".", "-" and "/" are ignored)
+cep.IsValid(20040020)  // true (integers are accepted)
 
 // Format CEP
 cep.Format("01310100")  // "01310-100"
-cep.Format("0131010")  // "" (invalid, returns empty)
+cep.Format("0131010")  // "01310-10" (as far as the digits go)
+cep.Format(1310100, cep.FormatOptions{Pad: true})  // "01310-100" (padded with zeros)
 
 // Generate random CEP
-cep.Generate()  // "12345678" (random)
+cep.Generate()  // "12345678" (random, inside the Correios ranges)
 
 // Fetch address from CEP (uses ViaCEP API)
 addr, err := cep.GetAddressFromCEP("01310100")

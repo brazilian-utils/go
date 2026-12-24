@@ -62,11 +62,17 @@ var validUFs = []string{
 }
 
 // GetAddressFromCEP fetches address information for a given CEP using the ViaCEP API.
+// cep may be a string, whose other characters are ignored, or a non-negative
+// integer, which may have lost the leading zero ("01001000" is 1001000).
 // Returns an error if the CEP is invalid or not found.
-func GetAddressFromCEP(cep string) (*Address, error) {
-	cleaned := helpers.OnlyNumbers(cep)
+func GetAddressFromCEP(cep interface{}) (*Address, error) {
+	written, _ := helpers.LookupString(cep)
+	cleaned := helpers.OnlyNumbers(written)
+	if _, isString := cep.(string); !isString && len(cleaned) == cepSize-1 {
+		cleaned = "0" + cleaned
+	}
 	if !IsValid(cleaned) {
-		return nil, fmt.Errorf("invalid CEP: %s", cep)
+		return nil, fmt.Errorf("invalid CEP: %v", cep)
 	}
 
 	reqURL := fmt.Sprintf("%s/%s/json/", baseAPIURL, cleaned)
@@ -85,7 +91,7 @@ func GetAddressFromCEP(cep string) (*Address, error) {
 
 	var errResp viaCEPError
 	if json.Unmarshal(raw, &errResp) == nil && bool(errResp.Erro) {
-		return nil, fmt.Errorf("CEP not found: %s", cep)
+		return nil, fmt.Errorf("CEP not found: %v", cep)
 	}
 
 	var addr Address
