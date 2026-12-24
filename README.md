@@ -732,15 +732,15 @@ caepf.Parse("293.118.610/001-84")  // "29311861000184"
 
 ### IE
 
-IE (Inscrição Estadual) é o número de inscrição estadual do contribuinte. A validação é estrutural (quantidade de dígitos por UF), sem dígito verificador (ver documentação do pacote).
+IE (Inscrição Estadual) é o número de inscrição estadual do contribuinte. A validação confere o tamanho, o prefixo e os dígitos verificadores conforme a regra de cada UF.
 
 ```go
 import "github.com/brazilian-utils/go/ie"
 
 // Validar IE por estado
-ie.IsValid(ie.IsValidParams{Value: "123456789012", State: "SP"})   // true
-ie.IsValid(ie.IsValidParams{Value: "12345678", State: "RJ"})       // true
-ie.IsValid(ie.IsValidParams{Value: "P123456789012", State: "SP"})  // true (produtor rural)
+ie.IsValid(ie.IsValidParams{Value: "110.042.490.114", State: "SP"})  // true
+ie.IsValid(ie.IsValidParams{Value: "62545372", State: "RJ"})         // true
+ie.IsValid(ie.IsValidParams{Value: "P011004243002", State: "SP"})    // true (produtor rural)
 ```
 
 ---
@@ -2020,15 +2020,15 @@ caepf.Parse("293.118.610/001-84")  // "29311861000184"
 
 ### IE
 
-IE (Inscrição Estadual) is a taxpayer's state tax registration number. Validation is structural (digit count per state) only, with no check digit (see the package doc).
+IE (Inscrição Estadual) is a taxpayer's state tax registration number. Validation checks the length, the prefix and the check digits by the rule of each state.
 
 ```go
 import "github.com/brazilian-utils/go/ie"
 
 // Validate an IE for a given state
-ie.IsValid(ie.IsValidParams{Value: "123456789012", State: "SP"})   // true
-ie.IsValid(ie.IsValidParams{Value: "12345678", State: "RJ"})       // true
-ie.IsValid(ie.IsValidParams{Value: "P123456789012", State: "SP"})  // true (rural producer)
+ie.IsValid(ie.IsValidParams{Value: "110.042.490.114", State: "SP"})  // true
+ie.IsValid(ie.IsValidParams{Value: "62545372", State: "RJ"})         // true
+ie.IsValid(ie.IsValidParams{Value: "P011004243002", State: "SP"})    // true (rural producer)
 ```
 
 ---
