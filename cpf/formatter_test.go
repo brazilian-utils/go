@@ -7,7 +7,7 @@ import (
 )
 
 var formatTestValues = []struct {
-	input    string
+	input    interface{}
 	expected string
 }{
 	{"", ""},
@@ -24,12 +24,38 @@ var formatTestValues = []struct {
 	{"94389575104", "943.895.751-04"},
 	{"94389575104000000", "943.895.751-04"},
 	{"943.?ABC895.751-04abc", "943.895.751-04"},
+	{94389575104, "943.895.751-04"},
+	{-1, ""},
+	{1.5, ""},
+	{9007199254740992, ""},
+	{nil, ""},
 }
 
 func TestFormat(t *testing.T) {
 	for _, table := range formatTestValues {
 		if res := cpf.Format(table.input); res != table.expected {
 			t.Errorf("Failing for %v \t Expected: %v | Received: %v", table.input, table.expected, res)
+		}
+	}
+}
+
+var formatOptionsTests = []struct {
+	input    interface{}
+	opts     cpf.FormatOptions
+	expected string
+}{
+	{"943895", cpf.FormatOptions{Pad: true}, "000.009.438-95"},
+	{"", cpf.FormatOptions{Pad: true}, ""},
+	{"94389575104", cpf.FormatOptions{Obfuscate: true}, "***.895.751-**"},
+	{"9438", cpf.FormatOptions{Obfuscate: true}, "***.8"},
+	{12345678909, cpf.FormatOptions{Obfuscate: true}, "***.456.789-**"},
+	{943895, cpf.FormatOptions{Pad: true, Obfuscate: true}, "***.009.438-**"},
+}
+
+func TestFormatOptions(t *testing.T) {
+	for _, table := range formatOptionsTests {
+		if res := cpf.Format(table.input, table.opts); res != table.expected {
+			t.Errorf("Failing for %v %+v \t Expected: %v | Received: %v", table.input, table.opts, table.expected, res)
 		}
 	}
 }
@@ -54,7 +80,7 @@ func TestRemoveSymbols(t *testing.T) {
 }
 
 var parseTests = []struct {
-	input    string
+	input    interface{}
 	expected string
 }{
 	{"943.895.751-04", "94389575104"},
@@ -62,6 +88,11 @@ var parseTests = []struct {
 	{"943.?ABC895.751-04abc", "94389575104"},
 	{"", ""},
 	{"94389575104123", "94389575104"},
+	{94389575104, "94389575104"},
+	{-1, ""},
+	{1.5, ""},
+	{9007199254740992, ""},
+	{nil, ""},
 }
 
 func TestParse(t *testing.T) {
