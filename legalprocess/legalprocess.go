@@ -12,114 +12,76 @@ import (
 
 const processSize = 20
 
-// randIntn wraps rand.Intn for use across the package.
-var randIntn = rand.Intn
-
-// IsValid checks if a legal process ID is valid.
-// Validates format (20 digits), checksum, and orgão/tribunal/foro codes.
+// IsValid checks if a legal process ID is valid: the 20 digits, with any of the
+// separators (whitespace, '.', '-' and '/') between the groups of the mask, the
+// check digits and a tribunal that exists in its segment of the Judiciary
+// (Resolução CNJ nº 65/2008). The unit of origin is not checked: each tribunal
+// sets its own codes.
 func IsValid(legalProcessID string) bool {
-	clean := removeSymbols(legalProcessID)
-
-	if len(clean) != processSize || !isDigits(clean) {
-		return false
-	}
-
-	dd := clean[7:9]
-	j, _ := strconv.Atoi(clean[13:14])
-	tr, _ := strconv.Atoi(clean[14:16])
-	oooo, _ := strconv.Atoi(clean[16:20])
-
-	orgao, ok := orgaos[j]
-	if !ok {
-		return false
-	}
-
-	if !orgao.tribunals[tr] || !orgao.foros[oooo] {
-		return false
-	}
-
-	// Checksum: base = NNNNNNN + YYYYJTTOOOO (digits without DD)
-	base := clean[0:7] + clean[9:20]
-	return checksum(base) == dd
+	return GetInfo(legalProcessID) != nil
 }
 
-// Format formats a 20-digit legal process ID into the standard
-// "NNNNNNN-DD.YYYY.J.TT.OOOO" format. Returns empty string if invalid.
-func Format(legalProcessID string) string {
-	if len(legalProcessID) != processSize || !isDigits(legalProcessID) {
-		return ""
-	}
+// FormatOptions controls Format.
+type FormatOptions struct {
+	// Pad left-pads the value with zeros to 20 digits first.
+	Pad bool
+}
 
-	return fmt.Sprintf("%s-%s.%s.%s.%s.%s",
-		legalProcessID[0:7],
-		legalProcessID[7:9],
-		legalProcessID[9:13],
-		legalProcessID[13:14],
-		legalProcessID[14:16],
-		legalProcessID[16:20],
-	)
+// Format formats a legal process ID with the mask "NNNNNNN-DD.YYYY.J.TT.OOOO";
+// only the structure changes (use IsValid to check the ID). Masks as far as the
+// digits go.
+func Format(value interface{}, opts ...FormatOptions) string {
+	return helpers.MaskDigits(value, "0000000-00.0000.0.00.0000", len(opts) > 0 && opts[0].Pad)
 }
 
 // GenerateOptions controls Generate.
 type GenerateOptions struct {
-	// Year sets the AAAA field (default: the current year). Must not be
-	// in the past.
+	// Year sets the AAAA field, from the current year to 9999 (default: the
+	// current year).
 	Year int
 	// Court sets the segment J, 1 to 9 (default: random).
 	Court int
 }
 
 // Generate generates a random valid legal process ID (20 digits,
-// unformatted). Returns "" when the year or the segment is out of range.
+// unformatted), of a tribunal of the segment. Returns "" when the year or the
+// segment is out of range.
 func Generate(opts ...GenerateOptions) string {
 	var o GenerateOptions
 	if len(opts) > 0 {
 		o = opts[0]
 	}
 
+	currentYear := time.Now().Year()
 	year := o.Year
 	if year == 0 {
-		year = time.Now().Year()
+		year = currentYear
 	}
-
-	orgao := o.Court
-	if orgao == 0 {
-		orgao = randIntn(9) + 1
+	court := o.Court
+	if court == 0 {
+		court = rand.Intn(len(segments)) + 1
 	}
-
-	if year < time.Now().Year() || orgao < 1 || orgao > 9 {
+	seg, ok := segments[strconv.Itoa(court)]
+	if !ok || year < currentYear || year > 9999 {
 		return ""
 	}
 
-	data, ok := orgaos[orgao]
-	if !ok {
-		return ""
-	}
-
-	tr := randomKey(data.tribunals)
-	oooo := randomKey(data.foros)
-	nnnnnnn := fmt.Sprintf("%07d", randIntn(10000000))
-
-	base := fmt.Sprintf("%s%04d%d%02d%04d", nnnnnnn, year, orgao, tr, oooo)
-	dd := checksum(base)
-
-	return fmt.Sprintf("%s%s%04d%d%02d%04d", nnnnnnn, dd, year, orgao, tr, oooo)
+	sequential := fmt.Sprintf("%07d", rand.Intn(10000000))
+	tribunal := seg.tribunals[rand.Intn(len(seg.tribunals))]
+	rest := fmt.Sprintf("%04d%d%02d%04d", year, court, tribunal, rand.Intn(10000))
+	return sequential + checksum(sequential+rest) + rest
 }
 
 // RemoveSymbols removes the legal process formatting symbols ('.', '-'),
 // keeping everything else unchanged.
 func RemoveSymbols(value string) string {
-	return removeSymbols(value)
+	return strings.NewReplacer(".", "", "-", "").Replace(value)
 }
 
 // Parse removes legal process formatting and keeps only digits, capped to
 // 20 digits.
-func Parse(value string) string {
-	digits := helpers.OnlyNumbers(value)
-	if len(digits) > processSize {
-		digits = digits[:processSize]
-	}
-	return digits
+func Parse(value interface{}) string {
+	return helpers.ParseDigits(value, processSize)
 }
 
 // checksum computes the 2-digit verification code.
@@ -134,21 +96,4 @@ func checksum(basenum string) string {
 	// (basenum * 100) % 97 = (remainder * 100) % 97
 	result := 98 - (remainder*100)%97
 	return fmt.Sprintf("%02d", result)
-}
-
-// removeSymbols strips '.' and '-' from a legal process ID string.
-func removeSymbols(s string) string {
-	s = strings.ReplaceAll(s, ".", "")
-	s = strings.ReplaceAll(s, "-", "")
-	return s
-}
-
-// isDigits checks if a string contains only digit characters.
-func isDigits(s string) bool {
-	for _, c := range s {
-		if c < '0' || c > '9' {
-			return false
-		}
-	}
-	return len(s) > 0
 }

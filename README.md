@@ -484,10 +484,10 @@ Utilitários para números de processos judiciais brasileiros.
 import "github.com/brazilian-utils/go/legalprocess"
 
 // Validar processo judicial (20 dígitos)
-legalprocess.IsValid("12345670820231234567")  // true/false
+legalprocess.IsValid("0002080-25.2012.5.15.0049")  // true
 
 // Formatar processo judicial
-legalprocess.Format("12345670820231234567")  // "1234567-08.2023.1.23.4567"
+legalprocess.Format("00020802520125150049")  // "0002080-25.2012.5.15.0049"
 
 // Gerar processo judicial aleatório
 legalprocess.Generate(legalprocess.GenerateOptions{Court: 1})  // aleatório, ano atual, órgão 1
@@ -1774,10 +1774,10 @@ Brazilian legal process number utilities.
 import "github.com/brazilian-utils/go/legalprocess"
 
 // Validate legal process (20 digits)
-legalprocess.IsValid("12345670820231234567")  // true/false
+legalprocess.IsValid("0002080-25.2012.5.15.0049")  // true
 
 // Format legal process
-legalprocess.Format("12345670820231234567")  // "1234567-08.2023.1.23.4567"
+legalprocess.Format("00020802520125150049")  // "0002080-25.2012.5.15.0049"
 
 // Generate random legal process
 legalprocess.Generate(legalprocess.GenerateOptions{Court: 1})  // random, current year, segment 1
