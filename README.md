@@ -199,8 +199,16 @@ if err == nil {
     fmt.Println(addr.UF)          // "SP"
 }
 
+// Buscar o endereço em vários serviços ao mesmo tempo
+info, err := cep.GetAddressInfo("01310-100", cep.GetAddressInfoOptions{Timeout: 5 * time.Second})
+if errors.Is(err, cep.ErrNotFound) {
+    // não encontrado em nenhum serviço
+} else if err == nil {
+    fmt.Println(info.Street, info.City, info.State)  // "Avenida Paulista São Paulo SP"
+}
+
 // Buscar CEP pelo endereço
-ceps, err := cep.GetCEPFromAddress("SP", "São Paulo", "Paulista")
+ceps, err := cep.GetCEPFromAddress(cep.GetCEPFromAddressParams{UF: "SP", City: "São Paulo", Street: "Paulista"})
 if err == nil {
     for _, c := range ceps {
         fmt.Println(c.CEP, c.Logradouro)
@@ -1502,8 +1510,16 @@ if err == nil {
     fmt.Println(addr.UF)          // "SP"
 }
 
+// Look the address up in several services at the same time
+info, err := cep.GetAddressInfo("01310-100", cep.GetAddressInfoOptions{Timeout: 5 * time.Second})
+if errors.Is(err, cep.ErrNotFound) {
+    // no service knows the CEP
+} else if err == nil {
+    fmt.Println(info.Street, info.City, info.State)  // "Avenida Paulista São Paulo SP"
+}
+
 // Search CEP from address
-ceps, err := cep.GetCEPFromAddress("SP", "São Paulo", "Paulista")
+ceps, err := cep.GetCEPFromAddress(cep.GetCEPFromAddressParams{UF: "SP", City: "São Paulo", Street: "Paulista"})
 if err == nil {
     for _, c := range ceps {
         fmt.Println(c.CEP, c.Logradouro)
