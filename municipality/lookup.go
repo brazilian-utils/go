@@ -1,0 +1,75 @@
+package municipality
+
+import (
+	"strings"
+
+	"github.com/brazilian-utils/go/areacode"
+	"github.com/brazilian-utils/go/helpers"
+	"github.com/brazilian-utils/go/text"
+)
+
+// nameKey identifies a municipality: names repeat across states.
+type nameKey struct {
+	name      string
+	stateCode string
+}
+
+// codeByName is filled along with byCode.
+var codeByName map[nameKey]string
+
+// normalizeName drops accents, case and repeated whitespace.
+func normalizeName(name string) string {
+	name = strings.ToUpper(text.RemoveAccents(name))
+	name = strings.ReplaceAll(name, "ß", "SS")
+	return strings.Join(strings.Fields(name), " ")
+}
+
+// GetCodeByNameParams carries the name and the state of the municipality
+// to look up.
+type GetCodeByNameParams struct {
+	// MunicipalityName is the name; accents, case and repeated whitespace
+	// are ignored.
+	MunicipalityName string
+	// StateCode is the 2-letter code of its state, case-insensitive. It is
+	// required: the same name may exist in more than one state.
+	StateCode string
+}
+
+// GetCodeByName returns the 7-digit IBGE code of a municipality from its
+// name and state. Returns nil when no municipality matches.
+func GetCodeByName(params GetCodeByNameParams) *string {
+	stateCode := strings.ToUpper(strings.TrimSpace(params.StateCode))
+	code, ok := codeByName[nameKey{normalizeName(params.MunicipalityName), stateCode}]
+	if !ok {
+		return nil
+	}
+	return &code
+}
+
+// ListByAreaCode returns the municipalities served by a DDD (area code),
+// given as a string, whose other characters are ignored, or as a
+// non-negative integer: those of the main state of the DDD first, then
+// those of the other states it serves, each state sorted by name. Returns
+// an empty list for a DDD not in use.
+func ListByAreaCode(areaCode interface{}) []Municipality {
+	result := []Municipality{}
+	raw, ok := helpers.LookupString(areaCode)
+	if !ok {
+		return result
+	}
+	info := areacode.GetInfo(strings.TrimLeft(helpers.OnlyNumbers(raw), "0"))
+	if info == nil {
+		return result
+	}
+	for _, stateCode := range info.StateCodes {
+		for _, m := range all {
+			if m.StateCode != stateCode {
+				continue
+			}
+			if ddd := areacode.GetByMunicipalityCode(m.Code); ddd != nil && *ddd == info.AreaCode {
+				result = append(result, m)
+			}
+		}
+	}
+	return result
+}

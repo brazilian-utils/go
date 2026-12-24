@@ -39,8 +39,10 @@ func init() {
 	all = src.Data
 
 	byCode = make(map[string]Municipality, len(all))
+	codeByName = make(map[nameKey]string, len(all))
 	for _, m := range all {
 		byCode[m.Code] = m
+		codeByName[nameKey{normalizeName(m.Name), m.StateCode}] = m.Code
 	}
 }
 
