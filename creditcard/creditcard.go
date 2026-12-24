@@ -2,44 +2,37 @@
 package creditcard
 
 import (
+	"regexp"
 	"strings"
+
+	"github.com/brazilian-utils/go/helpers"
 )
+
+// formatRegex matches digits with any run of separators between them.
+var formatRegex = regexp.MustCompile(`^\d(?:` + helpers.Separators + `\d)*$`)
 
 // IsValid validates a payment card number (credit or debit): 12 to 19
 // digits and a Luhn check digit. No brand detection, issuer range
 // lookup, expiry or CVV check. A number whose digits are all the same is
 // rejected even though it passes Luhn.
 //
-// value may contain whitespace, '.', '-' and '/' between the digits;
-// any other character makes it invalid.
-func IsValid(value string) bool {
-	cleaned := removeSeparators(value)
-	if len(cleaned) < 12 || len(cleaned) > 19 {
+// value may be a string or a non-negative integer. A string may contain
+// whitespace, '.', '-' and '/' between the digits; any other character, or a
+// '.', '-' or '/' before or after them, makes it invalid.
+func IsValid(value interface{}) bool {
+	raw, ok := helpers.LookupString(value)
+	if !ok || !formatRegex.MatchString(strings.TrimSpace(raw)) {
 		return false
 	}
-	for _, c := range cleaned {
-		if c < '0' || c > '9' {
-			return false
-		}
-	}
-	if allSameDigit(cleaned) {
+	digits := helpers.OnlyNumbers(raw)
+	if len(digits) < 12 || len(digits) > 19 {
 		return false
 	}
-	return luhnValid(cleaned)
-}
-
-func removeSeparators(value string) string {
-	r := strings.NewReplacer(" ", "", ".", "", "-", "", "/", "")
-	return r.Replace(value)
+	return !allSameDigit(digits) && luhnValid(digits)
 }
 
 func allSameDigit(s string) bool {
-	for i := 1; i < len(s); i++ {
-		if s[i] != s[0] {
-			return false
-		}
-	}
-	return true
+	return strings.Count(s, s[:1]) == len(s)
 }
 
 func luhnValid(digits string) bool {

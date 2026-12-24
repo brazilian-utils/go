@@ -6,92 +6,49 @@ import (
 	"github.com/brazilian-utils/go/helpers"
 )
 
+const (
+	cobrancaPattern    = "00000.00000 00000.000000 00000.000000 0 00000000000000"
+	arrecadacaoPattern = "00000000000-0 00000000000-0 00000000000-0 00000000000-0"
+)
+
 // FormatOptions controls Format.
 type FormatOptions struct {
-	// Pad left-pads the value with zeros to the length of the detected
-	// pattern (47 digits, or 48 when the value starts with '8') before
-	// masking.
+	// Pad left-pads the value with zeros to the length of the pattern
+	// before masking.
 	Pad bool
-}
-
-// cobrancaSeparators maps the digit index (in the unmasked 47-digit
-// cobrança bancária linha digitável) to the separator printed right
-// before it.
-var cobrancaSeparators = map[int]string{
-	5: ".", 10: " ", 15: ".", 21: " ", 26: ".", 32: " ", 33: " ",
 }
 
 // Format formats a value as a boleto linha digitável.
 //
 // The 47-digit cobrança bancária linha digitável is grouped as
 // "00000.00000 00000.000000 00000.000000 0 00000000000000". A 48-digit
-// linha digitável starting with '8' (boleto de arrecadação) gets four
-// blocks of 11 digits, each followed by its check digit. Masks as far as
-// the digits go.
-func Format(value string, opts ...FormatOptions) string {
-	digits := helpers.OnlyNumbers(value)
-	if digits == "" {
+// value starting with '8' (boleto de arrecadação) gets four blocks of 11
+// digits, each followed by its check digit. Masks as far as the digits go;
+// extra digits are dropped.
+//
+// value may be a string or a non-negative integer.
+func Format(value interface{}, opts ...FormatOptions) string {
+	raw, ok := helpers.LookupString(value)
+	if !ok {
 		return ""
 	}
+	digits := helpers.OnlyNumbers(raw)
 
-	targetLen := digitableLineLength
-	if digits[0] == '8' {
-		targetLen = arrecadacaoDigitableLineLength
+	pattern := cobrancaPattern
+	if len(digits) == arrecadacaoLineLength && strings.HasPrefix(digits, arrecadacaoProduct) {
+		pattern = arrecadacaoPattern
 	}
-
-	if len(opts) > 0 && opts[0].Pad && len(digits) < targetLen {
-		digits = strings.Repeat("0", targetLen-len(digits)) + digits
-	}
-	if len(digits) > targetLen {
-		digits = digits[:targetLen]
-	}
-
-	if targetLen == arrecadacaoDigitableLineLength {
-		return formatArrecadacao(digits)
-	}
-	return formatCobranca(digits)
-}
-
-func formatCobranca(digits string) string {
-	var b strings.Builder
-	for i := 0; i < len(digits); i++ {
-		if sep, ok := cobrancaSeparators[i]; ok {
-			b.WriteString(sep)
-		}
-		b.WriteByte(digits[i])
-	}
-	return b.String()
-}
-
-// formatArrecadacao groups the digits as four blocks of 11 digits, each
-// followed by a hyphen and its check digit, separated by a space.
-func formatArrecadacao(digits string) string {
-	var b strings.Builder
-	for i := 0; i < len(digits); i++ {
-		pos := i % 12
-		if i > 0 && pos == 0 {
-			b.WriteString(" ")
-		} else if pos == 11 {
-			b.WriteString("-")
-		}
-		b.WriteByte(digits[i])
-	}
-	return b.String()
+	return helpers.Mask(digits, pattern, len(opts) > 0 && opts[0].Pad)
 }
 
 // Parse removes boleto formatting and keeps only digits, capped to 47
 // digits (48 for a boleto de arrecadação, detected by a leading '8').
-func Parse(value string) string {
-	digits := helpers.OnlyNumbers(value)
-	if digits == "" {
-		return ""
-	}
-	targetLen := digitableLineLength
-	if digits[0] == '8' {
-		targetLen = arrecadacaoDigitableLineLength
-	}
-	if len(digits) > targetLen {
-		digits = digits[:targetLen]
+//
+// value may be a string or a non-negative integer.
+func Parse(value interface{}) string {
+	digits := helpers.ParseDigits(value, arrecadacaoLineLength)
+	if len(digits) > lineLength && !strings.HasPrefix(digits, arrecadacaoProduct) {
+		digits = digits[:lineLength]
 	}
 	return digits
 }
