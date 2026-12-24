@@ -1132,7 +1132,7 @@ Consulta aos 67 DDDs (códigos de área) brasileiros em uso, com o estado e a re
 import "github.com/brazilian-utils/go/areacode"
 
 // Consultar informações do DDD
-info := areacode.GetInfo("11")
+info := areacode.GetInfo("11")  // ou 11, "(11)", "DDD 11"
 fmt.Println(info.StateCode, info.RegionCode)  // "SP" "SE"
 
 // Listar os DDDs de um estado
@@ -2425,7 +2425,7 @@ Lookups over the 67 Brazilian DDDs (area codes) in use, with the matching state 
 import "github.com/brazilian-utils/go/areacode"
 
 // Look up a DDD's info
-info := areacode.GetInfo("11")
+info := areacode.GetInfo("11")  // or 11, "(11)", "DDD 11"
 fmt.Println(info.StateCode, info.RegionCode)  // "SP" "SE"
 
 // List the DDDs of a state
