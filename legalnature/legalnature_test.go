@@ -7,7 +7,7 @@ import (
 )
 
 var isValidTests = []struct {
-	input    string
+	input    interface{}
 	expected bool
 }{
 	{"3329", false},
@@ -19,6 +19,19 @@ var isValidTests = []struct {
 	{"", false},
 	{"   ", false},
 	{"abc", false},
+	{2240, true},
+	{" 224 - 0 ", true},
+	{"224.0", true},
+	{"2-240", false},
+	{"2-2-4-0", false},
+	{"22/40", false},
+	{"2240a", false},
+	{"a2240", false},
+	{"-2240", false},
+	{"2240-", false},
+	{-2240, false},
+	{224.5, false},
+	{nil, false},
 	// Retired codes are still accepted by IsValid.
 	{"2208", true},
 }
@@ -37,6 +50,9 @@ var getDescriptionTests = []struct {
 }{
 	{"2240", "Sociedade Simples Limitada"},
 	{"224-0", "Sociedade Simples Limitada"},
+	{"2100", "Sociedade Mercantil de Capital e Indústria (extinta pelo NCC/2002)"},
+	{"2-240", ""},
+	{"0000", ""},
 }
 
 func TestGetDescription(t *testing.T) {
@@ -127,18 +143,33 @@ func TestListByCategory(t *testing.T) {
 	if len(legalnature.ListByCategory("2062")) != 0 {
 		t.Error("Expected empty: a full code is not a category")
 	}
+	for _, category := range []interface{}{" 5", "05", "", "a", -5, 50, 5.5, nil} {
+		if res := legalnature.ListByCategory(category); res == nil || len(res) != 0 {
+			t.Errorf("Expected empty for category %#v, got %+v", category, res)
+		}
+	}
+	if res := legalnature.ListByCategory(5); len(res) != 3 {
+		t.Errorf("Expected 3 entries for the number 5, got %d", len(res))
+	}
+
+	withRetired := legalnature.ListByCategory("5", legalnature.ListByCategoryOptions{IncludeRetired: true})
+	if len(withRetired) != 4 || withRetired[0].Code != "5002" || !withRetired[0].Legacy || withRetired[1].Code != "5010" {
+		t.Errorf("Expected the retired 5002 first, sorted by code, got %+v", withRetired)
+	}
 	if len(legalnature.ListByCategory("")) != 0 {
 		t.Error("Expected empty for empty category")
 	}
 }
 
 var formatTests = []struct {
-	input    string
+	input    interface{}
 	expected string
 }{
 	{"2062", "206-2"},
 	{"206-2", "206-2"},
 	{"206", "206"},
+	{2062, "206-2"},
+	{-2062, ""},
 	{"", ""},
 }
 
@@ -151,12 +182,15 @@ func TestFormat(t *testing.T) {
 }
 
 var parseTests = []struct {
-	input    string
+	input    interface{}
 	expected string
 }{
 	{"206-2", "2062"},
 	{"2062", "2062"},
 	{"206299", "2062"},
+	{2062, "2062"},
+	{-1, ""},
+	{nil, ""},
 	{"", ""},
 }
 
@@ -184,6 +218,7 @@ var retiredTests = []struct {
 	{"2076", "2070"},
 	{"500-2", "5010"},
 	{"2208", "2275"},
+	{"3042", "3069"},
 }
 
 func TestGetRetired(t *testing.T) {
