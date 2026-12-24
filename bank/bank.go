@@ -11,6 +11,8 @@ import (
 	"strings"
 )
 
+//go:generate go run ../internal/generate/bank
+
 //go:embed data.json
 var rawData []byte
 

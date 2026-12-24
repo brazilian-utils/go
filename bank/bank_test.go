@@ -62,8 +62,9 @@ func TestGetByIspb(t *testing.T) {
 
 func TestList(t *testing.T) {
 	all := bank.List()
-	if len(all) != 463 {
-		t.Errorf("Expected 463 banks, got %d", len(all))
+	// The Banco Central updates the list daily, so the total is not fixed.
+	if len(all) < 400 {
+		t.Errorf("Expected at least 400 banks, got %d", len(all))
 	}
 }
 
