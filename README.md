@@ -281,13 +281,14 @@ currency.ConvertRealToText(-100.00)  // "Menos cem reais"
 
 ### Boleto
 
-Validar boletos bancários brasileiros.
+Validar, formatar e ler boletos bancários (cobrança) e boletos de arrecadação (convênios e tributos).
 
 ```go
 import "github.com/brazilian-utils/go/boleto"
 
-// Validar linha digitável do boleto (47 dígitos)
-boleto.IsValid("34191790010104351004791020150008291070026000")  // true/false
+// Validar linha digitável (47 dígitos, ou 48 na arrecadação) ou código de barras (44 dígitos)
+boleto.IsValid("00190000090114971860168524522114675860000102656")   // true
+boleto.IsValid("846100000005246100291102005460339004695895061080")  // true (arrecadação)
 
 // Formatar a linha digitável
 boleto.Format("00190000090114971860168524522114675860000102656")
@@ -297,8 +298,9 @@ boleto.Format("00190000090114971860168524522114675860000102656")
 boleto.Parse("00190.00009 01149.718601 68524.522114 6 75860000102656")
 // "00190000090114971860168524522114675860000102656"
 
-// Gerar um boleto (cobrança bancária) válido aleatório
+// Gerar um boleto válido aleatório (cobrança bancária ou arrecadação)
 boleto.Generate()
+boleto.Generate(boleto.GenerateOptions{Type: "arrecadacao"})
 
 // Extrair banco, valor e data de vencimento
 info := boleto.GetInfo("00190000090114971860168524522114675860000102656")
@@ -1569,13 +1571,14 @@ currency.ConvertRealToText(-100.00)  // "Menos cem reais"
 
 ### Boleto
 
-Validate Brazilian bank payment slips (boletos).
+Validate, format and read Brazilian bank slips (cobrança bancária) and boletos de arrecadação (utilities and taxes).
 
 ```go
 import "github.com/brazilian-utils/go/boleto"
 
-// Validate boleto digitable line (47 digits)
-boleto.IsValid("34191790010104351004791020150008291070026000")  // true/false
+// Validate a linha digitável (47 digits, or 48 for arrecadação) or a barcode (44 digits)
+boleto.IsValid("00190000090114971860168524522114675860000102656")   // true
+boleto.IsValid("846100000005246100291102005460339004695895061080")  // true (arrecadação)
 
 // Format the digitable line
 boleto.Format("00190000090114971860168524522114675860000102656")
@@ -1585,8 +1588,9 @@ boleto.Format("00190000090114971860168524522114675860000102656")
 boleto.Parse("00190.00009 01149.718601 68524.522114 6 75860000102656")
 // "00190000090114971860168524522114675860000102656"
 
-// Generate a random valid boleto (cobrança bancária)
+// Generate a random valid boleto (cobrança bancária or arrecadação)
 boleto.Generate()
+boleto.Generate(boleto.GenerateOptions{Type: "arrecadacao"})
 
 // Extract the bank, amount and due date
 info := boleto.GetInfo("00190000090114971860168524522114675860000102656")
