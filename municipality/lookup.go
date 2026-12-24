@@ -2,6 +2,7 @@ package municipality
 
 import (
 	"strings"
+	"sync"
 
 	"github.com/brazilian-utils/go/areacode"
 	"github.com/brazilian-utils/go/helpers"
@@ -14,8 +15,15 @@ type nameKey struct {
 	stateCode string
 }
 
-// codeByName is filled along with byCode.
-var codeByName map[nameKey]string
+// codeByName is built on the first use, so that importing the package for
+// the other lookups does not pay for it.
+var codeByName = sync.OnceValue(func() map[nameKey]string {
+	index := make(map[nameKey]string, len(all))
+	for _, m := range all {
+		index[nameKey{normalizeName(m.Name), m.StateCode}] = m.Code
+	}
+	return index
+})
 
 // normalizeName drops accents, case and repeated whitespace.
 func normalizeName(name string) string {
@@ -39,7 +47,7 @@ type GetCodeByNameParams struct {
 // name and state. Returns nil when no municipality matches.
 func GetCodeByName(params GetCodeByNameParams) *string {
 	stateCode := strings.ToUpper(strings.TrimSpace(params.StateCode))
-	code, ok := codeByName[nameKey{normalizeName(params.MunicipalityName), stateCode}]
+	code, ok := codeByName()[nameKey{normalizeName(params.MunicipalityName), stateCode}]
 	if !ok {
 		return nil
 	}
