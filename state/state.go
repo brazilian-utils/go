@@ -5,11 +5,13 @@ package state
 import (
 	_ "embed"
 	"encoding/json"
+	"math"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/brazilian-utils/go/helpers"
 	"github.com/brazilian-utils/go/text"
 )
 
@@ -23,18 +25,24 @@ type State struct {
 	RegionCode string `json:"regionCode"`
 	RegionName string `json:"regionName"`
 	IBGECode   int    `json:"ibgeCode"`
-	Timezone   string `json:"timezone"`
+	// Timezone is the IANA time zone of the capital. It stays out of the
+	// JSON, whose shape is the one the brazilian-utils libraries share; see
+	// GetTimezone.
+	Timezone string `json:"-"`
 }
 
 type sourceFile struct {
-	Data []State `json:"data"`
+	Data []struct {
+		State
+		Timezone string `json:"timezone"`
+	} `json:"data"`
 }
 
 var (
-	all         []State
-	byCode      map[string]State
-	byIBGECode  map[int]State
-	byNameKey   map[string]State
+	all        []State
+	byCode     map[string]State
+	byIBGECode map[int]State
+	byNameKey  map[string]State
 )
 
 var spaceRegex = regexp.MustCompile(`\s+`)
@@ -51,7 +59,10 @@ func init() {
 	if err := json.Unmarshal(rawData, &src); err != nil {
 		panic("state: failed to parse embedded data.json: " + err.Error())
 	}
-	all = src.Data
+	for _, entry := range src.Data {
+		entry.State.Timezone = entry.Timezone
+		all = append(all, entry.State)
+	}
 
 	byCode = make(map[string]State, len(all))
 	byIBGECode = make(map[int]State, len(all))
@@ -62,7 +73,10 @@ func init() {
 		byNameKey[normalizeName(s.Name)] = s
 	}
 
-	sort.Slice(all, func(i, j int) bool { return all[i].Name < all[j].Name })
+	// Ignoring the accents: "Pará" comes before "Paraíba".
+	sort.Slice(all, func(i, j int) bool {
+		return normalizeName(all[i].Name) < normalizeName(all[j].Name)
+	})
 }
 
 // List returns the 27 Brazilian federative units, sorted by name.
@@ -72,10 +86,11 @@ func List() []State {
 	return result
 }
 
-// GetByIbgeCode returns the state whose 2-digit IBGE code matches code
-// (a string or an int); returns nil when no state matches.
+// GetByIbgeCode returns the state whose 2-digit IBGE code matches code (a
+// string, whose other characters are ignored, or a non-negative integer);
+// returns nil when no state matches.
 func GetByIbgeCode(code interface{}) *State {
-	n, ok := toInt(code)
+	n, ok := readCode(code)
 	if !ok {
 		return nil
 	}
@@ -125,24 +140,16 @@ func GetTimezone(stateCode string) *string {
 	return &tz
 }
 
-func toInt(value interface{}) (int, bool) {
-	switch v := value.(type) {
-	case int:
-		return v, true
-	case int64:
-		return int(v), true
-	case float64:
-		return int(v), true
-	case string:
-		if v == "" {
-			return 0, false
-		}
-		n, err := strconv.Atoi(v)
-		if err != nil {
-			return 0, false
-		}
-		return n, true
-	default:
+// readCode returns the number written in the digits of a string or given as a
+// non-negative integer, which may also come as a float64 (a JSON number).
+func readCode(value interface{}) (int, bool) {
+	if f, ok := value.(float64); ok && f == math.Trunc(f) && math.Abs(f) <= helpers.MaxSafeInteger {
+		value = int64(f)
+	}
+	raw, ok := helpers.LookupString(value)
+	if !ok {
 		return 0, false
 	}
+	n, err := strconv.Atoi(helpers.OnlyNumbers(raw))
+	return n, err == nil
 }
