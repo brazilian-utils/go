@@ -85,6 +85,8 @@ func formatFloat(value float64, precision int, symbol bool) string {
 	negative := strings.HasPrefix(intPart, "-")
 	if negative {
 		intPart = intPart[1:]
+		// A value that rounds to zero has no sign.
+		negative = strings.ContainsAny(s, "123456789")
 	}
 
 	// Insert thousand separators (dots in Brazilian format)
@@ -210,13 +212,13 @@ func parseAmount(value string, precision int) (float64, bool) {
 
 // ConvertRealToText converts a monetary value in Brazilian Reais to its
 // Portuguese text representation. Values are truncated to 2 decimal places.
-// Returns empty string for NaN, Inf, or values exceeding 1 quadrillion.
+// Returns empty string for NaN, Inf, or values from 1 quadrillion on.
 func ConvertRealToText(value float64) string {
 	if math.IsNaN(value) || math.IsInf(value, 0) {
 		return ""
 	}
 
-	if math.Abs(value) > 1_000_000_000_000_000 {
+	if math.Abs(value) >= 1_000_000_000_000_000 {
 		return ""
 	}
 
@@ -262,6 +264,8 @@ func ConvertRealToText(value float64) string {
 	}
 
 	if reais == 0 && centavos == 0 {
+		// A value truncated to zero has no sign.
+		negative = false
 		parts = append(parts, "zero reais")
 	}
 

@@ -134,3 +134,66 @@ func TestParse(t *testing.T) {
 		}
 	}
 }
+
+// A value that rounds to zero has no sign.
+var negativeZeroTests = []struct {
+	input    interface{}
+	opts     []currency.FormatCurrencyOptions
+	expected string
+}{
+	{-0.001, nil, "0,00"},
+	{-0.004, nil, "0,00"},
+	{-0.006, nil, "-0,01"},
+	{-0.01, nil, "-0,01"},
+	{math.Copysign(0, -1), nil, "0,00"},
+	{"-0,00", nil, "0,00"},
+	{-0.001, []currency.FormatCurrencyOptions{{Symbol: true}}, "R$ 0,00"},
+	{-0.4, []currency.FormatCurrencyOptions{{HasPrecision: true}}, "0"},
+	{-0.6, []currency.FormatCurrencyOptions{{HasPrecision: true}}, "-1"},
+	{-0.001, []currency.FormatCurrencyOptions{{Precision: 3, HasPrecision: true}}, "-0,001"},
+	{-1000.0, nil, "-1.000,00"},
+}
+
+func TestFormatNegativeZero(t *testing.T) {
+	for _, table := range negativeZeroTests {
+		if res := currency.Format(table.input, table.opts...); res != table.expected {
+			t.Errorf("Failing for %v %+v \t Expected: %v | Received: %v", table.input, table.opts, table.expected, res)
+		}
+	}
+}
+
+var formatCurrencyNegativeZeroTests = []struct {
+	input    float64
+	expected string
+}{
+	{-0.001, "R$ 0,00"},
+	{-0.006, "R$ -0,01"},
+}
+
+func TestFormatCurrencyNegativeZero(t *testing.T) {
+	for _, table := range formatCurrencyNegativeZeroTests {
+		if res := currency.FormatCurrency(table.input); res != table.expected {
+			t.Errorf("Failing for %v \t Expected: %v | Received: %v", table.input, table.expected, res)
+		}
+	}
+}
+
+var convertNegativeZeroTests = []struct {
+	input    float64
+	expected string
+}{
+	{-0.001, "zero reais"},
+	{-0.009, "zero reais"},
+	{-0.01, "menos um centavo"},
+	{999_999_999_999_999, "novecentos e noventa e nove trilhões novecentos e noventa e nove bilhões novecentos e noventa e nove milhões novecentos e noventa e nove mil novecentos e noventa e nove reais"},
+	{1_000_000_000_000_000, ""},
+	{-1_000_000_000_000_000, ""},
+}
+
+func TestConvertRealToTextLimits(t *testing.T) {
+	for _, table := range convertNegativeZeroTests {
+		if res := currency.ConvertRealToText(table.input); res != table.expected {
+			t.Errorf("Failing for %v \t Expected: %v | Received: %v", table.input, table.expected, res)
+		}
+	}
+}
