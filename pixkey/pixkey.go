@@ -6,30 +6,31 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/brazilian-utils/go/areacode"
 	"github.com/brazilian-utils/go/cnpj"
 	"github.com/brazilian-utils/go/cpf"
 	"github.com/brazilian-utils/go/helpers"
-	"github.com/brazilian-utils/go/phone"
 )
 
-var emailRegex = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
-var uuidRegex = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+// The patterns of the DICT, except for the masks accepted in a CPF, a CNPJ and
+// a phone number.
+var (
+	evpRegex   = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	emailRegex = regexp.MustCompile("^[a-z0-9.!#$'*+/=?^_`{|}~-]+@" +
+		`[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$`)
+	cpfRegex  = regexp.MustCompile(`^\d{3}` + sep + `\d{3}` + sep + `\d{3}` + sep + `\d{2}$`)
+	cnpjRegex = regexp.MustCompile(`^[0-9A-Za-z]{2}` + sep + `[0-9A-Za-z]{3}` + sep + `[0-9A-Za-z]{3}` + sep + `[0-9A-Za-z]{4}` + sep + `\d{2}$`)
 
-// mobileRegex checks the structural shape of a Brazilian mobile number
-// (DDD + 9-indicator + 8 digits) without the newer numbering-plan
-// restriction on the subscriber's leading digit, matching how a Pix key
-// is recognized in practice (see phone.IsValid's own base structural
-// check for the same reasoning).
-var mobileRegex = regexp.MustCompile(`^[1-9][1-9]9\d{8}$`)
+	phoneRegex       = regexp.MustCompile(`^[\d ()+.-]+$`)
+	countryCodeRegex = regexp.MustCompile(`^(?:\+|00) *55`)
+	// nationalMobileRegex matches a DDD plus the 9 digits of a mobile number.
+	nationalMobileRegex = regexp.MustCompile(`^\d{2}[789]\d{8}$`)
+)
 
-// isMobileNumber reports whether value, once parsed like phone.Parse
-// does (mask/country-code stripped), is structurally a Brazilian mobile
-// number.
-func isMobileNumber(value string) bool {
-	return mobileRegex.MatchString(phone.Parse(value))
-}
-
-const maxEmailLength = 77
+const (
+	sep            = helpers.Separators
+	maxEmailLength = 77
+)
 
 // Info is the identified Pix key.
 type Info struct {
@@ -39,55 +40,63 @@ type Info struct {
 	Value string
 }
 
-// looksLikePhone reports whether value carries an explicit phone marker:
-// a leading "+55" or a DDD written in parentheses.
-func looksLikePhone(value string) bool {
-	trimmed := strings.TrimSpace(value)
-	return strings.HasPrefix(trimmed, "+55") || strings.Contains(trimmed, "(")
-}
-
 // GetInfo identifies a Pix key and normalizes it to the canonical form;
-// returns nil when the value is not a valid Pix key.
+// returns nil when the value is not a valid Pix key. A CPF, a CNPJ (numeric or
+// alphanumeric) and a phone number may have their usual mask, and the country
+// code of the phone number is optional. 11 digits that are both a CPF and a
+// phone number are a CPF.
 func GetInfo(value string) *Info {
 	trimmed := strings.TrimSpace(value)
-	if trimmed == "" {
-		return nil
-	}
+	lower := strings.ToLower(trimmed)
 
+	if evpRegex.MatchString(lower) {
+		return &Info{Type: "evp", Value: lower}
+	}
 	if strings.Contains(trimmed, "@") {
-		if len(trimmed) > maxEmailLength || !emailRegex.MatchString(trimmed) {
-			return nil
-		}
-		return &Info{Type: "email", Value: strings.ToLower(trimmed)}
-	}
-
-	if uuidRegex.MatchString(trimmed) {
-		return &Info{Type: "evp", Value: strings.ToLower(trimmed)}
-	}
-
-	if looksLikePhone(trimmed) {
-		if isMobileNumber(trimmed) {
-			return &Info{Type: "phone", Value: "+55" + phone.Parse(trimmed)}
+		if emailRegex.MatchString(lower) && len(lower) <= maxEmailLength {
+			return &Info{Type: "email", Value: lower}
 		}
 		return nil
 	}
-
-	digits := helpers.OnlyNumbers(trimmed)
-
-	if len(digits) == 14 && cnpj.IsValid(trimmed) {
-		return &Info{Type: "cnpj", Value: digits}
+	if key := helpers.OnlyAlphanumeric(trimmed); cnpjRegex.MatchString(trimmed) && isCNPJ(key) {
+		return &Info{Type: "cnpj", Value: key}
 	}
-
-	if len(digits) == 11 {
-		if cpf.IsValid(trimmed) {
-			return &Info{Type: "cpf", Value: digits}
-		}
-		if isMobileNumber(trimmed) {
-			return &Info{Type: "phone", Value: "+55" + phone.Parse(trimmed)}
+	if key := helpers.OnlyNumbers(trimmed); cpfRegex.MatchString(trimmed) && cpf.IsValid(key) {
+		return &Info{Type: "cpf", Value: key}
+	}
+	if phoneRegex.MatchString(trimmed) {
+		if national := nationalNumber(trimmed); isMobile(national) {
+			return &Info{Type: "phone", Value: "+55" + national}
 		}
 	}
-
 	return nil
+}
+
+func isCNPJ(key string) bool {
+	if helpers.IsDigits(key) {
+		return cnpj.IsValid(key)
+	}
+	return cnpj.IsValid(key, cnpj.IsValidOptions{Version: 2})
+}
+
+// nationalNumber returns the digits of a phone number without the country code.
+// "+55" and "0055" are always the country code; a bare "55" only when a whole
+// mobile number follows it, since 55 is also a DDD.
+func nationalNumber(value string) string {
+	if prefix := countryCodeRegex.FindString(value); prefix != "" {
+		return helpers.OnlyNumbers(value[len(prefix):])
+	}
+	digits := helpers.OnlyNumbers(value)
+	for _, prefix := range []string{"0055", "55"} {
+		if national, found := strings.CutPrefix(digits, prefix); found && len(national) == 11 {
+			return national
+		}
+	}
+	return digits
+}
+
+func isMobile(national string) bool {
+	return nationalMobileRegex.MatchString(national) && areacode.GetInfo(national[:2]) != nil
 }
 
 // IsValidOptions controls IsValid.
