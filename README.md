@@ -369,7 +369,7 @@ RENAVAM é o número do registro nacional de veículos automotores brasileiro.
 ```go
 import "github.com/brazilian-utils/go/renavam"
 
-// Validar RENAVAM (11 dígitos)
+// Validar RENAVAM (11 dígitos, ou 9 no formato antigo)
 renavam.IsValid("12345678901")  // true/false
 renavam.IsValid("11111111111")  // false (todos dígitos iguais)
 ```
@@ -1657,7 +1657,7 @@ RENAVAM is the Brazilian national vehicle registration number.
 ```go
 import "github.com/brazilian-utils/go/renavam"
 
-// Validate RENAVAM (11 digits)
+// Validate RENAVAM (11 digits, or 9 in the old format)
 renavam.IsValid("12345678901")  // true/false
 renavam.IsValid("11111111111")  // false (all same digit)
 ```
