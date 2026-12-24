@@ -386,9 +386,9 @@ Utilitários para placas de veículos brasileiros (formato antigo e Mercosul).
 import "github.com/brazilian-utils/go/licenseplate"
 
 // Validar placas
-licenseplate.IsValid("ABC1234", "old_format")  // true
-licenseplate.IsValid("ABC1D34", "mercosul")    // true
-licenseplate.IsValid("ABC1D34", "")            // true (qualquer formato)
+licenseplate.IsValid("ABC-1234")  // true (qualquer formato)
+licenseplate.IsValid("ABC1D34", licenseplate.IsValidOptions{Format: "LLLNLNN"})  // true
+licenseplate.IsValid("ABC1D34", licenseplate.IsValidOptions{Format: "LLLNNNN"})  // false
 
 // Obter formato
 licenseplate.GetFormat("ABC1234")  // "LLLNNNN"
@@ -397,9 +397,10 @@ licenseplate.GetFormat("ABC1D34")  // "LLLNLNN"
 // Formatar placa
 licenseplate.Format("ABC1234")  // "ABC-1234" (formato antigo com traço)
 licenseplate.Format("abc1d34")  // "ABC1D34" (Mercosul maiúsculo)
+licenseplate.Format("abc1")     // "ABC-1" (valor parcial)
 
 // Converter formato antigo para Mercosul
-licenseplate.ConvertToMercosul("ABC1234")  // "ABC1B34"
+licenseplate.ConvertToMercosul("ABC1234")  // "ABC1C34"
 
 // Remover símbolos de formatação
 licenseplate.RemoveSymbols("WDG1S21")  // "WDG1S21"
@@ -409,7 +410,7 @@ licenseplate.Parse("abc-1234")  // "ABC1234"
 
 // Gerar placa aleatória
 licenseplate.Generate("LLLNNNN")  // "ABC1234" (formato antigo)
-licenseplate.Generate("LLLNLNN")  // "ABC1D34" (Mercosul)
+licenseplate.Generate("LLLNLNN")  // "ABC1K34" (Mercosul)
 ```
 
 ---
@@ -1676,9 +1677,9 @@ Utilities for Brazilian vehicle license plates (old format and Mercosul).
 import "github.com/brazilian-utils/go/licenseplate"
 
 // Validate license plates
-licenseplate.IsValid("ABC1234", "old_format")  // true
-licenseplate.IsValid("ABC1D34", "mercosul")    // true
-licenseplate.IsValid("ABC1D34", "")            // true (any format)
+licenseplate.IsValid("ABC-1234")  // true (any format)
+licenseplate.IsValid("ABC1D34", licenseplate.IsValidOptions{Format: "LLLNLNN"})  // true
+licenseplate.IsValid("ABC1D34", licenseplate.IsValidOptions{Format: "LLLNNNN"})  // false
 
 // Get format
 licenseplate.GetFormat("ABC1234")  // "LLLNNNN"
@@ -1687,9 +1688,10 @@ licenseplate.GetFormat("ABC1D34")  // "LLLNLNN"
 // Format license plate
 licenseplate.Format("ABC1234")  // "ABC-1234" (old format with dash)
 licenseplate.Format("abc1d34")  // "ABC1D34" (Mercosul uppercase)
+licenseplate.Format("abc1")     // "ABC-1" (partial value)
 
 // Convert old format to Mercosul
-licenseplate.ConvertToMercosul("ABC1234")  // "ABC1B34"
+licenseplate.ConvertToMercosul("ABC1234")  // "ABC1C34"
 
 // Remove formatting symbols
 licenseplate.RemoveSymbols("WDG1S21")  // "WDG1S21"
@@ -1699,7 +1701,7 @@ licenseplate.Parse("abc-1234")  // "ABC1234"
 
 // Generate random license plate
 licenseplate.Generate("LLLNNNN")  // "ABC1234" (old format)
-licenseplate.Generate("LLLNLNN")  // "ABC1D34" (Mercosul)
+licenseplate.Generate("LLLNLNN")  // "ABC1K34" (Mercosul)
 ```
 
 ---
