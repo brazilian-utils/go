@@ -176,3 +176,21 @@ func TestGenerate(t *testing.T) {
 		}
 	}
 }
+
+var retiredTests = []struct {
+	input       string
+	currentCode string
+}{
+	{"2076", "2070"},
+	{"500-2", "5010"},
+	{"2208", "2275"},
+}
+
+func TestGetRetired(t *testing.T) {
+	for _, table := range retiredTests {
+		ln := legalnature.Get(table.input)
+		if ln == nil || !ln.Legacy || ln.CurrentCode == nil || *ln.CurrentCode != table.currentCode {
+			t.Errorf("Failing for %v \t Expected: %v | Received: %+v", table.input, table.currentCode, ln)
+		}
+	}
+}

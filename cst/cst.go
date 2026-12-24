@@ -13,8 +13,9 @@ var icmsOrigins = map[string]bool{
 }
 
 var icmsCstCodes = map[string]bool{
-	"00": true, "10": true, "20": true, "30": true, "40": true, "41": true,
-	"50": true, "51": true, "60": true, "70": true, "90": true,
+	"00": true, "02": true, "10": true, "15": true, "20": true, "30": true,
+	"40": true, "41": true, "50": true, "51": true, "53": true, "60": true,
+	"61": true, "70": true, "90": true,
 }
 
 var ipiCstCodes = map[string]bool{

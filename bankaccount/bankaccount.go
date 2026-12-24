@@ -6,10 +6,11 @@
 // (Banco do Brasil, Santander, Banrisul, Caixa, Bradesco, Nubank -
 // Verhoeff, Itaú, HSBC/Kirton and Citibank) plus a list of banks
 // checked by structure only, and carries zero concrete test cases to
-// verify any of that against. Only the documented generic fallback
-// (mod 10 / mod 11 over the account number, bankCode membership and
-// basic field-shape checks) is implemented; the nine bank-specific
-// algorithms and the structure-only bank list are not.
+// verify any of that against. Nubank, HSBC/Kirton and nine of the banks
+// checked by structure only have their own rule (see rules.go). Every other
+// bank uses the documented generic fallback (mod 10 / mod 11 over the
+// account number, bankCode membership and basic field-shape checks); the
+// other seven algorithms are not implemented.
 package bankaccount
 
 import (
@@ -35,7 +36,7 @@ type IsValidParams struct {
 }
 
 // IsValid validates a Brazilian bank account. bankCode must be a Banco
-// Central STR participant; every other listed bank uses the generic
+// Central STR participant; a bank without its own rule uses the generic
 // fallback (digit must match mod 10 or mod 11 over the account; a
 // 2-character digit chains mod 10 then mod 11).
 func IsValid(params IsValidParams) bool {
@@ -50,6 +51,10 @@ func IsValid(params IsValidParams) bool {
 	}
 	if params.Digit == "" || !checkDigitRegex.MatchString(params.Digit) {
 		return false
+	}
+
+	if rule, exists := rules[params.BankCode]; exists {
+		return rule.isValid(params.Agency, params.Account, params.Digit)
 	}
 
 	if len(params.Digit) == 1 {

@@ -6,6 +6,8 @@ import (
 	"sort"
 )
 
+//go:generate go run ../internal/generate/legalnature
+
 //go:embed data.json
 var rawData []byte
 
