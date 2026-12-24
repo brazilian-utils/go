@@ -429,14 +429,17 @@ Converter datas brasileiras para texto em português.
 import "github.com/brazilian-utils/go/date"
 
 // Converter data para texto
-date.ConvertDateToText("25/12/2024")  // "Vinte e cinco de Dezembro de dois mil e vinte e quatro"
-date.ConvertDateToText("01/01/2000")  // "Primeiro de Janeiro de dois mil"
+date.ConvertDateToText("25/12/2024")  // "vinte e cinco de dezembro de dois mil e vinte e quatro"
+date.ConvertDateToText("01/01/2000")  // "primeiro de janeiro de dois mil"
+date.ConvertDateToText(time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC), date.ConvertDateToTextOptions{Style: "month", Weekday: true})
+// "segunda-feira, 1º de janeiro de 2024"
 
 // Verificar se uma data é feriado (nacional e, opcionalmente, estadual)
 date.IsHoliday(date.IsHolidayOptions{Date: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)})  // true
 
-// Listar os feriados nacionais de um ano
+// Listar os feriados de um ano, nacionais e, opcionalmente, de um estado
 date.GetHolidays(2024)
+date.GetHolidays(2024, "SP")
 
 // Verificar se é dia útil e somar/subtrair dias úteis
 date.IsBusinessDay(time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC))  // true (terça-feira)
@@ -1729,14 +1732,17 @@ Convert Brazilian dates to Portuguese text.
 import "github.com/brazilian-utils/go/date"
 
 // Convert date to text
-date.ConvertDateToText("25/12/2024")  // "Vinte e cinco de Dezembro de dois mil e vinte e quatro"
-date.ConvertDateToText("01/01/2000")  // "Primeiro de Janeiro de dois mil"
+date.ConvertDateToText("25/12/2024")  // "vinte e cinco de dezembro de dois mil e vinte e quatro"
+date.ConvertDateToText("01/01/2000")  // "primeiro de janeiro de dois mil"
+date.ConvertDateToText(time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC), date.ConvertDateToTextOptions{Style: "month", Weekday: true})
+// "segunda-feira, 1º de janeiro de 2024"
 
 // Check whether a date is a holiday (national and, optionally, a state's)
 date.IsHoliday(date.IsHolidayOptions{Date: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)})  // true
 
-// List the national holidays of a year
+// List the holidays of a year, national and, optionally, a state's
 date.GetHolidays(2024)
+date.GetHolidays(2024, "SP")
 
 // Check whether it's a business day, and add/subtract business days
 date.IsBusinessDay(time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC))  // true (Tuesday)
