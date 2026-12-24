@@ -213,3 +213,16 @@ func TestGenerateRandom(t *testing.T) {
 		t.Errorf("Generated invalid phone number: %v", generated)
 	}
 }
+
+func TestIsValidServicePublicUtility(t *testing.T) {
+	for _, code := range []string{"102", "103", "116", "129", "174", "190", "195"} {
+		if !phone.IsValidService(code) {
+			t.Errorf("Expected %v to be a valid service number", code)
+		}
+	}
+	for _, code := range []string{"101", "107", "200", "911"} {
+		if phone.IsValidService(code) {
+			t.Errorf("Expected %v not to be a valid service number", code)
+		}
+	}
+}

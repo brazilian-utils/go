@@ -50,3 +50,16 @@ func TestIsValidWithTax(t *testing.T) {
 		t.Error("Expected 07 to be invalid for ipi")
 	}
 }
+
+func TestIsValidICMSMonophasic(t *testing.T) {
+	for _, code := range []string{"002", "015", "053", "061", "8-61"} {
+		if !cst.IsValid(code, cst.IsValidOptions{Tax: "icms"}) {
+			t.Errorf("Expected %v to be a valid ICMS CST", code)
+		}
+	}
+	for _, code := range []string{"012", "013", "052", "072", "074"} {
+		if cst.IsValid(code, cst.IsValidOptions{Tax: "icms"}) {
+			t.Errorf("Expected %v not to be a valid ICMS CST", code)
+		}
+	}
+}

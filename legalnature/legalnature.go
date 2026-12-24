@@ -54,7 +54,7 @@ func ListAll() map[string]string {
 // ListOptions controls List.
 type ListOptions struct {
 	// IncludeRetired also includes the retired codes this dataset knows
-	// about (best-effort, not necessarily exhaustive).
+	// about.
 	IncludeRetired bool
 }
 

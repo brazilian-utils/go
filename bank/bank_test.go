@@ -62,7 +62,18 @@ func TestGetByIspb(t *testing.T) {
 
 func TestList(t *testing.T) {
 	all := bank.List()
-	if len(all) != 71 {
-		t.Errorf("Expected 71 banks, got %d", len(all))
+	if len(all) != 463 {
+		t.Errorf("Expected 463 banks, got %d", len(all))
+	}
+}
+
+func TestGetByCodeOutsideCompe(t *testing.T) {
+	b := bank.GetByCode("516")
+	if b == nil || b.ISPB != "36583700" {
+		t.Errorf("Unexpected result for 516: %+v", b)
+	}
+	b = bank.GetByIspb("56198117")
+	if b == nil || b.Code != "692" {
+		t.Errorf("Unexpected result for 56198117: %+v", b)
 	}
 }
