@@ -53,6 +53,7 @@ A biblioteca está organizada em pacotes especializados, cada um lidando com um 
 **Cadastros e códigos fiscais:**
 - **[CAEPF](#caepf-1)** - Cadastro de Atividade Econômica da Pessoa Física
 - **[IE](#ie-1)** - Inscrição Estadual
+- **[SUFRAMA](#suframa-1)** - Inscrição na Zona Franca de Manaus
 - **[CFOP](#cfop-1)** - Código Fiscal de Operações e Prestações
 - **[CNAE](#cnae-1)** - Classificação Nacional de Atividades Econômicas
 - **[CSOSN](#csosn-1)** - Código de Situação da Operação no Simples Nacional
@@ -64,6 +65,7 @@ A biblioteca está organizada em pacotes especializados, cada um lidando com um 
 - **[CST IBS CBS](#cst-ibs-cbs-1)** - Código de Situação Tributária do IBS e da CBS
 - **[Class Trib](#class-trib-1)** - Código de Classificação Tributária do IBS e da CBS
 - **[NFe Key](#nfe-key-1)** - Chave de Acesso de Documentos Fiscais Eletrônicos
+- **[NFSe Key](#nfse-key-1)** - Chave de Acesso da NFS-e
 
 **Financeiro e bancário:**
 - **[Bank](#bank-1)** - Bancos Brasileiros (COMPE)
@@ -111,6 +113,10 @@ cpf.RemoveSymbols("831.595.621-31")  // "83159562131"
 
 // Extrair somente os dígitos (normalizar, truncando em 11)
 cpf.Parse("943.895.751-04")  // "94389575104"
+
+// Extrair a região fiscal
+info := cpf.GetInfo("123.456.789-09")
+fmt.Println(info.FiscalRegion, info.States)  // "9" [PR SC]
 ```
 
 ---
@@ -152,6 +158,10 @@ cnpj.RemoveSymbols("10.799.163/9892-71")  // "10799163989271"
 // Normalizar (truncando em 14)
 cnpj.Parse("46.843.485/0001-86")  // "46843485000186"
 cnpj.Parse("12.OUT.345/0001-99", cnpj.ParseOptions{Version: 2})  // "12OUT345000199"
+
+// Extrair raiz e número de ordem
+info := cnpj.GetInfo("12.345.678/0001-95")
+fmt.Println(info.Root, info.Branch)  // "12345678" "0001"
 ```
 
 ---
@@ -481,6 +491,10 @@ legalprocess.RemoveSymbols("1666923-98.2026.9.26.4931")  // "1666923982026926493
 
 // Extrair somente os dígitos (normalizar, truncando em 20)
 legalprocess.Parse("0002080-25.2012.5.15.0049")  // "00020802520125150049"
+
+// Extrair ano, segmento da Justiça e tribunal
+info := legalprocess.GetInfo("0002080-25.2012.5.15.0049")
+fmt.Println(info.Year, info.Segment, info.TribunalCode)  // 2012 "labor" "15"
 ```
 
 ---
@@ -506,6 +520,10 @@ voterid.Generate()       // "217633460930" (aleatório, padrão ZZ - estrangeiro
 voterid.Generate("SP")   // "149426030183" (São Paulo)
 voterid.Generate("MG")   // "033568860230" (Minas Gerais)
 voterid.Generate("RJ")   // "858224120973" (Rio de Janeiro)
+
+// Extrair a UF
+info := voterid.GetInfo("1023 8501 06 71")
+fmt.Println(*info.StateCode)  // "PR" (nil para título emitido no exterior)
 ```
 
 **Observações:**
@@ -723,6 +741,28 @@ ie.IsValid(ie.IsValidParams{Value: "P123456789012", State: "SP"})  // true (prod
 
 ---
 
+### SUFRAMA
+
+Inscrição SUFRAMA (Superintendência da Zona Franca de Manaus).
+
+```go
+import "github.com/brazilian-utils/go/suframa"
+
+// Validar inscrição
+suframa.IsValid("20.5678.106")  // true
+
+// Formatar inscrição
+suframa.Format("205678106")  // "20.5678.106"
+
+// Gerar inscrição válida aleatória
+suframa.Generate()
+
+// Remover formatação
+suframa.Parse("20.5678.106")  // "205678106"
+```
+
+---
+
 ### CFOP
 
 CFOP (Código Fiscal de Operações e Prestações) é o código fiscal oficial das operações e prestações (Convênio SINIEF s/nº 1970, Anexo II consolidado).
@@ -936,6 +976,29 @@ nfekey.Format(key)
 // Extrair informações da chave
 info := nfekey.GetInfo(key)
 fmt.Println(info.StateCode, info.Year, info.Model)  // "SP" 2017 "55"
+```
+
+---
+
+### NFSe Key
+
+Chave de acesso de 50 dígitos da NFS-e do padrão nacional.
+
+```go
+import "github.com/brazilian-utils/go/nfsekey"
+
+key := "35503082258716523000119000000000001226011357924683"
+
+// Validar chave de acesso
+nfsekey.IsValid(key)  // true
+
+// Extrair informações da chave
+info := nfsekey.GetInfo(key)
+fmt.Println(info.MunicipalityCode, info.StateCode, info.TaxID, info.Year)
+// "3550308" "SP" "58716523000119" 2026
+
+// Remover formatação
+nfsekey.Parse("NFS" + key)
 ```
 
 ---
@@ -1233,6 +1296,7 @@ The library is organized into specialized packages, each handling a specific Bra
 **Tax registrations & fiscal codes:**
 - **[CAEPF](#caepf)** - Individual Economic Activity Registry
 - **[IE](#ie)** - State Tax Registration
+- **[SUFRAMA](#suframa)** - Manaus Free Trade Zone Registration
 - **[CFOP](#cfop)** - Tax Code for Operations and Services
 - **[CNAE](#cnae)** - National Classification of Economic Activities
 - **[CSOSN](#csosn)** - Simples Nacional Tax Situation Code
@@ -1244,6 +1308,7 @@ The library is organized into specialized packages, each handling a specific Bra
 - **[CST IBS CBS](#cst-ibs-cbs)** - IBS and CBS Tax Situation Code
 - **[Class Trib](#class-trib)** - IBS and CBS Tax Classification Code
 - **[NFe Key](#nfe-key)** - Electronic Tax Document Access Key
+- **[NFSe Key](#nfse-key)** - NFS-e Access Key
 
 **Financial & banking:**
 - **[Bank](#bank)** - Brazilian Banks (COMPE)
@@ -1291,6 +1356,10 @@ cpf.RemoveSymbols("831.595.621-31")  // "83159562131"
 
 // Keep only digits (normalize, capped to 11)
 cpf.Parse("943.895.751-04")  // "94389575104"
+
+// Get the fiscal region
+info := cpf.GetInfo("123.456.789-09")
+fmt.Println(info.FiscalRegion, info.States)  // "9" [PR SC]
 ```
 
 ---
@@ -1332,6 +1401,10 @@ cnpj.RemoveSymbols("10.799.163/9892-71")  // "10799163989271"
 // Normalize (capped to 14)
 cnpj.Parse("46.843.485/0001-86")  // "46843485000186"
 cnpj.Parse("12.OUT.345/0001-99", cnpj.ParseOptions{Version: 2})  // "12OUT345000199"
+
+// Get the root and the branch number
+info := cnpj.GetInfo("12.345.678/0001-95")
+fmt.Println(info.Root, info.Branch)  // "12345678" "0001"
 ```
 
 ---
@@ -1661,6 +1734,10 @@ legalprocess.RemoveSymbols("1666923-98.2026.9.26.4931")  // "1666923982026926493
 
 // Keep only digits (normalize, capped to 20)
 legalprocess.Parse("0002080-25.2012.5.15.0049")  // "00020802520125150049"
+
+// Get the year, the segment of the Judiciary and the tribunal
+info := legalprocess.GetInfo("0002080-25.2012.5.15.0049")
+fmt.Println(info.Year, info.Segment, info.TribunalCode)  // 2012 "labor" "15"
 ```
 
 ---
@@ -1686,6 +1763,10 @@ voterid.Generate()       // "217633460930" (random, default ZZ - foreigner)
 voterid.Generate("SP")   // "149426030183" (São Paulo)
 voterid.Generate("MG")   // "033568860230" (Minas Gerais)
 voterid.Generate("RJ")   // "858224120973" (Rio de Janeiro)
+
+// Get the state
+info := voterid.GetInfo("1023 8501 06 71")
+fmt.Println(*info.StateCode)  // "PR" (nil for one issued abroad)
 ```
 
 **Notes:**
@@ -1903,6 +1984,28 @@ ie.IsValid(ie.IsValidParams{Value: "P123456789012", State: "SP"})  // true (rura
 
 ---
 
+### SUFRAMA
+
+SUFRAMA (Superintendência da Zona Franca de Manaus) registration number.
+
+```go
+import "github.com/brazilian-utils/go/suframa"
+
+// Validate a registration
+suframa.IsValid("20.5678.106")  // true
+
+// Format a registration
+suframa.Format("205678106")  // "20.5678.106"
+
+// Generate a random valid registration
+suframa.Generate()
+
+// Remove formatting
+suframa.Parse("20.5678.106")  // "205678106"
+```
+
+---
+
 ### CFOP
 
 CFOP (Código Fiscal de Operações e Prestações) is the official tax code for goods/services operations (Convênio SINIEF s/nº 1970, consolidated Anexo II).
@@ -2116,6 +2219,29 @@ nfekey.Format(key)
 // Extract the key's fields
 info := nfekey.GetInfo(key)
 fmt.Println(info.StateCode, info.Year, info.Model)  // "SP" 2017 "55"
+```
+
+---
+
+### NFSe Key
+
+50-digit access key of the national standard NFS-e.
+
+```go
+import "github.com/brazilian-utils/go/nfsekey"
+
+key := "35503082258716523000119000000000001226011357924683"
+
+// Validate an access key
+nfsekey.IsValid(key)  // true
+
+// Get the information in the key
+info := nfsekey.GetInfo(key)
+fmt.Println(info.MunicipalityCode, info.StateCode, info.TaxID, info.Year)
+// "3550308" "SP" "58716523000119" 2026
+
+// Remove formatting
+nfsekey.Parse("NFS" + key)
 ```
 
 ---
