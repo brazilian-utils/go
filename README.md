@@ -1200,7 +1200,7 @@ state.ListByRegion("S")  // Paraná, Rio Grande do Sul, Santa Catarina
 
 ### VIN
 
-Validação estrutural do VIN (Vehicle Identification Number / chassi) de um veículo: 17 caracteres, sem I/O/Q, e dígito verificador.
+Validação estrutural do VIN (Vehicle Identification Number / chassi) de um veículo: 17 caracteres, sem I/O/Q. O dígito verificador, regra norte-americana, só é conferido com `CheckDigit`.
 
 ```go
 import "github.com/brazilian-utils/go/vin"
@@ -1208,6 +1208,8 @@ import "github.com/brazilian-utils/go/vin"
 // Validar VIN
 vin.IsValid("1HGCM82633A004352")  // true
 vin.IsValid("1HGCM8263IA004352")  // false (contém "I", letra não permitida)
+vin.IsValid("9BWZZZ377VT004251")  // true (chassi brasileiro sem dígito verificador)
+vin.IsValid("9BWZZZ377VT004251", vin.IsValidOptions{CheckDigit: true})  // false
 ```
 
 ---
@@ -2491,7 +2493,7 @@ state.ListByRegion("S")  // Paraná, Rio Grande do Sul, Santa Catarina
 
 ### VIN
 
-Structural validation of a vehicle's VIN (Vehicle Identification Number / chassi): 17 characters, no I/O/Q, and a check digit.
+Structural validation of a vehicle's VIN (Vehicle Identification Number / chassi): 17 characters, no I/O/Q. The check digit, a North American rule, is only verified with `CheckDigit`.
 
 ```go
 import "github.com/brazilian-utils/go/vin"
@@ -2499,6 +2501,8 @@ import "github.com/brazilian-utils/go/vin"
 // Validate a VIN
 vin.IsValid("1HGCM82633A004352")  // true
 vin.IsValid("1HGCM8263IA004352")  // false (contains "I", a disallowed letter)
+vin.IsValid("9BWZZZ377VT004251")  // true (Brazilian VIN without a check digit)
+vin.IsValid("9BWZZZ377VT004251", vin.IsValidOptions{CheckDigit: true})  // false
 ```
 
 ---
