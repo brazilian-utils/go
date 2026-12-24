@@ -3,99 +3,54 @@ package cnpj
 import (
 	"fmt"
 	"math/rand"
-	"strconv"
 	"strings"
 )
+
+const digitChars = "0123456789"
+
+const alnumChars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+const unassignedBranch = "0000"
 
 // GenerateOptions controls Generate.
 type GenerateOptions struct {
 	// Version picks the format: 1 (default, numeric) or 2 (alphanumeric).
 	Version int
-	// Branch is the número de ordem (1-9999); random when 0 or invalid.
+	// Branch is the número de ordem (1-9999), written with digits only in
+	// both versions; random when 0 or invalid.
 	Branch int
 }
 
 // Generate generates a random valid CNPJ string. With no options, a
-// numeric (version 1) CNPJ with a random branch is returned. The branch
-// block stays numeric in both versions.
+// numeric (version 1) CNPJ with a random branch is returned. The root and
+// a random branch may have letters in version 2.
 func Generate(opts ...GenerateOptions) string {
 	var o GenerateOptions
 	if len(opts) > 0 {
 		o = opts[0]
 	}
 
-	branch := o.Branch % 10000
-	if branch <= 0 {
-		branch = rand.Intn(9999) + 1
-	}
-
+	chars := digitChars
 	if o.Version == 2 {
-		return generateAlphanumeric(branch)
-	}
-	return generateNumeric(branch)
-}
-
-func generateNumeric(branch int) string {
-	base := fmt.Sprintf("%08d%04d", rand.Intn(100000000), branch)
-	return base + checksum(base)
-}
-
-const alnumChars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-
-func generateAlphanumeric(branch int) string {
-	var buf strings.Builder
-	for i := 0; i < 8; i++ {
-		buf.WriteByte(alnumChars[rand.Intn(len(alnumChars))])
-	}
-	base := fmt.Sprintf("%s%04d", buf.String(), branch)
-	return base + checksumAlnum(base)
-}
-
-// checksum computes the two verifying checksum digits for a 12-digit
-// numeric CNPJ base.
-func checksum(base string) string {
-	first := hashDigit(base, 13)
-	second := hashDigit(base+strconv.Itoa(first), 14)
-	return fmt.Sprintf("%d%d", first, second)
-}
-
-// checksumAlnum computes the two verifying checksum digits for a
-// 12-character alphanumeric CNPJ base.
-func checksumAlnum(base string) string {
-	first := computeModAlnum(base, 12)
-	second := computeModAlnum(base+strconv.Itoa(first), 13)
-	return fmt.Sprintf("%d%d", first, second)
-}
-
-// hashDigit calculates the checksum digit at the given position.
-// Mirrors the Python _hashdigit function using the same weight sequence.
-func hashDigit(cnpj string, position int) int {
-	digits := strings.Split(cnpj[:position-1], "")
-	weights := generateWeights(position)
-
-	sum := 0
-	for i, d := range digits {
-		v, _ := strconv.Atoi(d)
-		sum += v * weights[i]
+		chars = alnumChars
 	}
 
-	mod := sum % 11
-	if mod < 2 {
-		return 0
+	branch := fmt.Sprintf("%04d", o.Branch)
+	if o.Branch < 1 || o.Branch > 9999 {
+		branch = randomChars(chars, 4)
+		for branch == unassignedBranch {
+			branch = randomChars(chars, 4)
+		}
 	}
-	return 11 - mod
+
+	base := randomChars(chars, 8) + branch
+	return base + checkDigits(base)
 }
 
-// generateWeights produces the weight sequence used by the CNPJ checksum.
-// For position 13: [5,4,3,2,9,8,7,6,5,4,3,2]
-// For position 14: [6,5,4,3,2,9,8,7,6,5,4,3,2]
-func generateWeights(position int) []int {
-	var weights []int
-	for i := position - 8; i >= 2; i-- {
-		weights = append(weights, i)
+func randomChars(chars string, size int) string {
+	var b strings.Builder
+	for i := 0; i < size; i++ {
+		b.WriteByte(chars[rand.Intn(len(chars))])
 	}
-	for i := 9; i >= 2; i-- {
-		weights = append(weights, i)
-	}
-	return weights
+	return b.String()
 }

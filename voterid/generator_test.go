@@ -40,14 +40,14 @@ func TestGenerate(t *testing.T) {
 		}
 	}
 
-	// Test invalid state
+	// Test invalid state (falls back to ZZ)
 	voterID = voterid.Generate("XX")
-	if voterID != "" {
-		t.Errorf("Generate(\"XX\") should return empty string for invalid state, got: %s", voterID)
+	if !voterid.IsValid(voterID) || voterID[8:10] != "28" {
+		t.Errorf("Generate(\"XX\") should return a voter ID of ZZ (28), got: %s", voterID)
 	}
 
 	// Test lowercase state (should be normalized)
-	voterID = voterid.Generate("sp")
+	voterID = voterid.Generate(" sp ")
 	if voterID == "" {
 		t.Error("Generate(\"sp\") returned empty string")
 	}

@@ -30,6 +30,15 @@ var tables = []struct {
 	// slip past even though they mathematically satisfy the checksum.
 	{"000.000.000-00", false},
 	{"111.111.111-11", false},
+
+	// Separators only between the groups of the mask, and whitespace around
+	{" 403 644.788--29\n", true},
+	{"403/644/788/29", true},
+	{"4036.44788-29", false},
+	{"403.644.788-29.", false},
+	{"foo391.838.38test0-66", false},
+	{"!40364478829", false},
+	{"40364478829!", false},
 }
 
 func TestValidate(t *testing.T) {

@@ -24,3 +24,25 @@ func TestGenerateMultiple(t *testing.T) {
 		}
 	}
 }
+
+func TestGenerateWithState(t *testing.T) {
+	tests := []struct {
+		state  string
+		region byte
+	}{
+		{"SP", '8'},
+		{"RS", '0'},
+		{" pr ", '9'},
+	}
+	for _, table := range tests {
+		for i := 0; i < 20; i++ {
+			generated := cpf.Generate(table.state)
+			if !cpf.IsValid(generated) || generated[8] != table.region {
+				t.Fatalf("Unexpected CPF for state %q: %v", table.state, generated)
+			}
+		}
+	}
+	if generated := cpf.Generate("XX"); !cpf.IsValid(generated) {
+		t.Errorf("Expected a valid CPF for an unknown state, got %v", generated)
+	}
+}

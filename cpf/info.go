@@ -1,15 +1,6 @@
 package cpf
 
-import (
-	"regexp"
-	"strings"
-
-	"github.com/brazilian-utils/go/helpers"
-)
-
-// cpfRegex accepts the digits with any of the usual separators between the
-// groups of the mask.
-var cpfRegex = regexp.MustCompile(`^\d{3}` + helpers.Separators + `\d{3}` + helpers.Separators + `\d{3}` + helpers.Separators + `\d{2}$`)
+import "github.com/brazilian-utils/go/helpers"
 
 // statesByFiscalRegion maps the 9th digit to the states of the fiscal
 // region (Região Fiscal) of the Receita Federal it stands for.
@@ -38,11 +29,10 @@ type Info struct {
 	CheckDigits string   `json:"checkDigits"`
 }
 
-// GetInfo parses a CPF into its fields; returns nil when it is not valid.
-// It is stricter than IsValid about the format: only whitespace, '.', '-'
-// and '/' between the groups are accepted, not any character anywhere.
+// GetInfo parses a CPF into its fields; returns nil when it is not valid
+// (same rules as IsValid).
 func GetInfo(value string) *Info {
-	if !cpfRegex.MatchString(strings.TrimSpace(value)) || !IsValid(value) {
+	if !IsValid(value) {
 		return nil
 	}
 	digits := helpers.OnlyNumbers(value)

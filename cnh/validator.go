@@ -1,7 +1,7 @@
 package cnh
 
 import (
-	"strconv"
+	"fmt"
 
 	"github.com/brazilian-utils/go/helpers"
 )
@@ -9,97 +9,39 @@ import (
 // Every CNH has exactly 11 digits
 const cnhSize = 11
 
-// blacklist contains reserved sequences that are technically valid checksums
-// but not real CNH numbers.
-var blacklist = []string{
-	"00000000000",
-	"11111111111",
-	"22222222222",
-	"33333333333",
-	"44444444444",
-	"55555555555",
-	"66666666666",
-	"77777777777",
-	"88888888888",
-	"99999999999",
-}
+// Number of digits before the 2 check digits
+const baseSize = 9
 
 // IsValid validates if a given CNH (Carteira Nacional de Habilitação) is valid.
-// It checks the format (11 digits) and verifies both check digits.
+// It checks the format (11 digits) and verifies both check digits. Whitespace,
+// '.', '-' and '/' are ignored in any position; any other character makes the
+// value invalid. A CNH whose digits are all the same is rejected.
 func IsValid(cnh string) bool {
-	cnhNumbers := helpers.OnlyNumbers(cnh)
-
-	if len(cnhNumbers) != cnhSize {
+	digits := helpers.RemoveSeparators(cnh)
+	if len(digits) != cnhSize || !helpers.IsDigits(digits) || helpers.IsRepeated(digits) {
 		return false
 	}
-
-	if helpers.Contains(blacklist, cnhNumbers) {
-		return false
-	}
-
-	digits := toDigits(cnhNumbers)
-	firstVerifier := digits[9]
-	secondVerifier := digits[10]
-
-	firstRemainder, ok := checkFirstVerifier(digits, firstVerifier)
-	if !ok {
-		return false
-	}
-
-	return checkSecondVerifier(digits, secondVerifier, firstRemainder)
+	return checkDigits(digits[:baseSize]) == digits[baseSize:]
 }
 
-// checkFirstVerifier validates the 10th digit (first check digit).
-// Sum of first 9 digits weighted by (9-i), mod 11; result is 0 if > 9.
-// Returns the raw remainder (before the >9 clamp) alongside the match result,
-// since the second verifier needs to know whether the *unclamped* remainder
-// was >= 10 (not whether the printed digit was), to apply the decrement.
-func checkFirstVerifier(digits []int, firstVerifier int) (int, bool) {
-	sum := 0
-	for i := 0; i < 9; i++ {
-		sum += digits[i] * (9 - i)
+// checkDigits computes the 2 check digits of the first 9 digits: the modulus
+// 11 of the sums weighted by 9 to 1 and by 1 to 9, where 10 becomes 0. When the
+// first one is 10, the second one is decremented by 2.
+func checkDigits(base string) string {
+	firstSum, secondSum := 0, 0
+	for i := 0; i < baseSize; i++ {
+		digit := int(base[i] - '0')
+		firstSum += digit * (9 - i)
+		secondSum += digit * (i + 1)
 	}
 
-	remainder := sum % 11
-	result := remainder
-	if result > 9 {
-		result = 0
+	first, second := firstSum%11, secondSum%11
+	if first == 10 {
+		first = 0
+		second = (second + 9) % 11
 	}
-
-	return remainder, result == firstVerifier
-}
-
-// checkSecondVerifier validates the 11th digit (second check digit).
-// Sum of first 9 digits weighted by (i+1), mod 11; decremented by 2 when the
-// first verifier's raw remainder was >= 10.
-func checkSecondVerifier(digits []int, secondVerifier int, firstRemainder int) bool {
-	sum := 0
-	for i := 0; i < 9; i++ {
-		sum += digits[i] * (i + 1)
+	if second == 10 {
+		second = 0
 	}
-
-	result := sum % 11
-
-	if firstRemainder >= 10 {
-		if (result - 2) < 0 {
-			result = result + 9 // (result - 2) + 11, wrapped mod 11
-		} else {
-			result = result - 2
-		}
-	}
-
-	if result > 9 {
-		result = 0
-	}
-
-	return result == secondVerifier
-}
-
-// toDigits converts a numeric string into a slice of ints.
-func toDigits(s string) []int {
-	digits := make([]int, len(s))
-	for i, ch := range s {
-		digits[i], _ = strconv.Atoi(string(ch))
-	}
-	return digits
+	return fmt.Sprintf("%d%d", first, second)
 }
