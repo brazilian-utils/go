@@ -75,6 +75,10 @@ A biblioteca está organizada em pacotes especializados, cada um lidando com um 
 **Veículos:**
 - **[VIN](#vin-1)** - Chassi de Veículo (Vehicle Identification Number)
 
+**Produtos e livros:**
+- **[GTIN](#gtin-1)** - Código de Barras de Produto (EAN/UPC)
+- **[ISBN](#isbn-1)** - Número Internacional do Livro
+
 **Texto e números:**
 - **[Text](#text-1)** - Utilitários de Texto em Português
 - **[Number](#number-1)** - Número por Extenso
@@ -984,6 +988,47 @@ vin.IsValid("1HGCM8263IA004352")  // false (contém "I", letra não permitida)
 
 ---
 
+### GTIN
+
+GTIN (Global Trade Item Number), o código de barras de produtos: GTIN-8, 12, 13 e 14.
+
+```go
+import "github.com/brazilian-utils/go/gtin"
+
+// Validar GTIN
+gtin.IsValid("7890000000017")  // true
+gtin.IsValid("78912342", gtin.IsValidOptions{Lengths: []int{13}})  // false (é um GTIN-8)
+
+// Extrair prefixo GS1 e tipo
+info := gtin.GetInfo("7890000000017")
+fmt.Println(info.Prefix, info.IsBrazilian)  // "789" true
+```
+
+---
+
+### ISBN
+
+ISBN (International Standard Book Number), de 10 ou 13 dígitos.
+
+```go
+import "github.com/brazilian-utils/go/isbn"
+
+// Validar ISBN
+isbn.IsValid("978-85-333-0227-3")  // true
+
+// Formatar ISBN
+isbn.Format("9788533302273")  // "978-85-333-0227-3"
+
+// Extrair as partes do ISBN
+info := isbn.GetInfo("9788533302273")
+fmt.Println(info.Registrant, info.IsBrazilian)  // "333" true
+
+// Remover formatação
+isbn.Parse("978-85-333-0227-3")  // "9788533302273"
+```
+
+---
+
 ### Text
 
 Utilitários de texto com reconhecimento do português brasileiro: capitalização de nomes/endereços e remoção de acentos.
@@ -1096,6 +1141,10 @@ The library is organized into specialized packages, each handling a specific Bra
 
 **Vehicles:**
 - **[VIN](#vin)** - Vehicle Identification Number
+
+**Products and books:**
+- **[GTIN](#gtin)** - Product Bar Code (EAN/UPC)
+- **[ISBN](#isbn)** - International Standard Book Number
 
 **Text & numbers:**
 - **[Text](#text)** - Portuguese Text Utilities
@@ -2002,6 +2051,47 @@ import "github.com/brazilian-utils/go/vin"
 // Validate a VIN
 vin.IsValid("1HGCM82633A004352")  // true
 vin.IsValid("1HGCM8263IA004352")  // false (contains "I", a disallowed letter)
+```
+
+---
+
+### GTIN
+
+GTIN (Global Trade Item Number), the bar code of products: GTIN-8, 12, 13 and 14.
+
+```go
+import "github.com/brazilian-utils/go/gtin"
+
+// Validate a GTIN
+gtin.IsValid("7890000000017")  // true
+gtin.IsValid("78912342", gtin.IsValidOptions{Lengths: []int{13}})  // false (it is a GTIN-8)
+
+// Get the GS1 prefix and the type
+info := gtin.GetInfo("7890000000017")
+fmt.Println(info.Prefix, info.IsBrazilian)  // "789" true
+```
+
+---
+
+### ISBN
+
+ISBN (International Standard Book Number), of 10 or 13 digits.
+
+```go
+import "github.com/brazilian-utils/go/isbn"
+
+// Validate an ISBN
+isbn.IsValid("978-85-333-0227-3")  // true
+
+// Format an ISBN
+isbn.Format("9788533302273")  // "978-85-333-0227-3"
+
+// Get the parts of the ISBN
+info := isbn.GetInfo("9788533302273")
+fmt.Println(info.Registrant, info.IsBrazilian)  // "333" true
+
+// Remove formatting
+isbn.Parse("978-85-333-0227-3")  // "9788533302273"
 ```
 
 ---
