@@ -1,40 +1,110 @@
 package phone
 
 import (
-	"fmt"
 	"math/rand"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/brazilian-utils/go/helpers"
 )
 
-var mobileRegex = regexp.MustCompile(`^[1-9][1-9]9\d{8}$`)
+// National numbers have the DDD and 8 (landline) or 9 (mobile) digits.
+const (
+	landlineSize = 10
+	mobileSize   = 11
+)
 
-// Landline first digit 2-6, per Anatel Res. 749/2022 art. 11, I, "a".
-var landlineRegex = regexp.MustCompile(`^[1-9][1-9][2-6]\d{7}$`)
+// validDDDs are the 67 DDDs (area codes) in use, under the Anatel Plano
+// Geral de Códigos Nacionais.
+var validDDDs = []string{
+	"11", "12", "13", "14", "15", "16", "17", "18", "19",
+	"21", "22", "24", "27", "28",
+	"31", "32", "33", "34", "35", "37", "38",
+	"41", "42", "43", "44", "45", "46", "47", "48", "49",
+	"51", "53", "54", "55",
+	"61", "62", "63", "64", "65", "66", "67", "68", "69",
+	"71", "73", "74", "75", "77", "79",
+	"81", "82", "83", "84", "85", "86", "87", "88", "89",
+	"91", "92", "93", "94", "95", "96", "97", "98", "99",
+}
 
-var serviceNGCRegex = regexp.MustCompile(`^(0300|0303|0500|0800|0900)\d{7}$`)
-var serviceAbbreviatedRegex = regexp.MustCompile(`^(300|400)\d{5}$`)
+// Códigos Não Geográficos: one of these prefixes and 7 digits.
+var nonGeographicPrefixes = []string{"0300", "0303", "0500", "0800", "0900"}
 
-// publicUtilityCodes lists the 3-digit Anatel-designated public utility
-// codes (Códigos de Acesso de Utilidade Pública). 112 and 911 are
-// intentionally excluded per the shared contract.
-var publicUtilityCodes = map[string]bool{
-	"100": true, "102": true, "103": true, "104": true, "105": true,
-	"106": true, "111": true, "115": true, "116": true, "117": true,
-	"118": true, "121": true, "123": true, "125": true, "127": true,
-	"128": true, "129": true, "130": true, "132": true, "133": true,
-	"134": true, "135": true, "136": true, "137": true, "138": true,
-	"140": true, "141": true, "142": true, "143": true, "144": true,
-	"145": true, "146": true, "147": true, "148": true, "150": true,
-	"151": true, "152": true, "153": true, "154": true, "155": true,
-	"156": true, "157": true, "158": true, "159": true, "160": true,
-	"161": true, "162": true, "163": true, "164": true, "165": true,
-	"166": true, "167": true, "168": true, "174": true, "180": true,
-	"181": true, "185": true, "188": true, "190": true, "191": true,
-	"192": true, "193": true, "194": true, "195": true, "196": true,
-	"197": true, "198": true, "199": true,
+// Abbreviated service numbers (300X-XXXX and 400X-XXXX): one of these roots
+// and 5 digits.
+var abbreviatedRoots = []string{"300", "400"}
+
+const (
+	nonGeographicSize = 11
+	abbreviatedSize   = 8
+)
+
+// publicUtilityCodes lists the 3-digit public utility codes (Códigos de
+// Acesso de Utilidade Pública) Anatel designates.
+var publicUtilityCodes = []string{
+	"100", "102", "103", "104", "105", "106", "111", "112", "115", "116",
+	"117", "118", "121", "123", "125", "127", "128", "129", "130", "132",
+	"133", "134", "135", "136", "138", "141", "142", "145", "146", "147",
+	"148", "150", "151", "152", "153", "154", "155", "156", "157", "158",
+	"159", "160", "161", "162", "163", "164", "165", "166", "167", "168",
+	"174", "180", "181", "185", "188", "190", "191", "192", "193", "194",
+	"195", "196", "197", "198", "199",
+}
+
+// phoneRegex has the characters a phone number is written with.
+var phoneRegex = regexp.MustCompile(`^[\d` + helpers.Whitespace + `()+./\-]*$`)
+
+var explicitCountryCodeRegex = regexp.MustCompile(`^[` + helpers.Whitespace + `]*(?:\+|00)[` + helpers.Whitespace + `]*55`)
+
+// stripExplicitCountryCode returns the digits of a phone without the country
+// code, when it is written as +55 or 0055.
+func stripExplicitCountryCode(value string) string {
+	return helpers.OnlyNumbers(value[len(explicitCountryCodeRegex.FindString(value)):])
+}
+
+// nationalDigits returns the digits of a phone without the country code. One
+// that is not explicit is only removed when a DDD and a number are left, so
+// that the DDD 55 is not mistaken for it.
+func nationalDigits(value string) string {
+	digits := helpers.OnlyNumbers(value)
+	if stripped := stripExplicitCountryCode(value); stripped != digits {
+		return stripped
+	}
+	for _, code := range []string{"0055", "55"} {
+		national, found := strings.CutPrefix(digits, code)
+		if found && (len(national) == landlineSize || len(national) == mobileSize) {
+			return national
+		}
+	}
+	return digits
+}
+
+// serviceDigits is nationalDigits for a service number: when the national
+// digits are not one, only an explicit country code is removed.
+func serviceDigits(value string) string {
+	if national := nationalDigits(value); isService(national) {
+		return national
+	}
+	return stripExplicitCountryCode(value)
+}
+
+func hasPrefix(digits string, prefixes []string) bool {
+	return slices.ContainsFunc(prefixes, func(prefix string) bool {
+		return strings.HasPrefix(digits, prefix)
+	})
+}
+
+func isService(digits string) bool {
+	switch len(digits) {
+	case nonGeographicSize:
+		return hasPrefix(digits, nonGeographicPrefixes)
+	case abbreviatedSize:
+		return hasPrefix(digits, abbreviatedRoots)
+	default:
+		return slices.Contains(publicUtilityCodes, digits)
+	}
 }
 
 // IsValidOptions controls IsValid.
@@ -44,7 +114,7 @@ type IsValidOptions struct {
 	// (but non-nil) slice rejects everything.
 	Kinds []string
 	// MobileVersion picks the numbering rule used for a mobile number
-	// (see IsValidMobile).
+	// (see IsValidMobileOptions).
 	MobileVersion int
 }
 
@@ -53,185 +123,190 @@ type IsValidOptions struct {
 // removed first.
 func IsValid(value string, opts ...IsValidOptions) bool {
 	kinds := []string{"mobile", "landline"}
-	mobileVersion := 0 // 0: no extra numbering-plan restriction (matches the base contract tests)
+	version := 0
 	if len(opts) > 0 {
 		if opts[0].Kinds != nil {
 			kinds = opts[0].Kinds
 		}
-		mobileVersion = opts[0].MobileVersion
+		version = opts[0].MobileVersion
 	}
 
-	for _, kind := range kinds {
-		switch kind {
-		case "mobile":
-			cleaned := cleanForCheck(value)
-			if !mobileRegex.MatchString(cleaned) {
-				continue
-			}
-			if mobileVersion == 0 {
-				return true
-			}
-			if IsValidMobile(value, IsValidMobileOptions{Version: mobileVersion}) {
-				return true
-			}
-		case "landline":
-			if IsValidLandline(value) {
-				return true
-			}
-		case "service":
-			if IsValidService(value) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// cleanForCheck removes the usual mask symbols and a leading country code,
-// but (unlike Parse) does not strip stray non-digit characters: a regex
-// match against the result will correctly reject them.
-func cleanForCheck(value string) string {
-	return RemoveSymbols(RemoveInternationalDialingCode(value))
+	return slices.Contains(kinds, "service") && IsValidService(value) ||
+		slices.Contains(kinds, "landline") && IsValidLandline(value) ||
+		slices.Contains(kinds, "mobile") && IsValidMobile(value, IsValidMobileOptions{Version: version})
 }
 
 // IsValidMobileOptions controls IsValidMobile.
 type IsValidMobileOptions struct {
-	// Version picks the numbering rule: 1 (default) accepts a first
-	// subscriber digit of 6, 7, 8 or 9; 2 follows Resolução Anatel nº
-	// 749/2022: only 7, 8 or 9, rejecting the 700 (satellite) series.
+	// Version picks the numbering rule: 1 (default) accepts any number
+	// that starts with 7, 8 or 9 after the DDD; 2 follows Resolução Anatel
+	// nº 749/2022 and rejects the 700 (satellite) series.
 	Version int
 }
 
-// IsValidMobile validates a mobile number: DDD plus 9 digits. A country
-// code is accepted and removed first.
+// IsValidMobile validates a mobile number: a DDD in use plus 9 digits. A
+// country code is accepted and removed first.
 func IsValidMobile(value string, opts ...IsValidMobileOptions) bool {
-	version := 1
-	if len(opts) > 0 && opts[0].Version == 2 {
-		version = 2
-	}
-
-	cleaned := cleanForCheck(value)
-	if !mobileRegex.MatchString(cleaned) {
+	digits := nationalDigits(value)
+	if !phoneRegex.MatchString(value) || len(digits) != mobileSize || !slices.Contains(validDDDs, digits[:2]) {
 		return false
 	}
-
-	subscriber := cleaned[3:]
-	firstDigit := subscriber[0]
-
-	if version == 2 {
-		if firstDigit < '7' || firstDigit > '9' {
-			return false
-		}
-		if strings.HasPrefix(subscriber, "700") {
-			return false
-		}
-		return true
+	number := digits[2:]
+	if number[0] < '7' {
+		return false
 	}
-
-	return firstDigit >= '6' && firstDigit <= '9'
+	return len(opts) == 0 || opts[0].Version < 2 || !strings.HasPrefix(number, "700")
 }
 
-// IsValidLandline validates a landline number: DDD plus 8 digits. A
+// IsValidLandline validates a landline number: a DDD in use plus 8 digits,
+// the first from 2 to 6 (Resolução Anatel nº 749/2022, art. 11, I, "a"). A
 // country code is accepted and removed first.
 func IsValidLandline(value string) bool {
-	cleaned := cleanForCheck(value)
-	return landlineRegex.MatchString(cleaned)
+	digits := nationalDigits(value)
+	return phoneRegex.MatchString(value) &&
+		len(digits) == landlineSize &&
+		slices.Contains(validDDDs, digits[:2]) &&
+		digits[2] >= '2' && digits[2] <= '6'
 }
 
 // IsValidService validates a Brazilian service number, dialed without a
 // DDD: the Código Não Geográfico (0300/0303/0500/0800/0900 + 7 digits),
 // the abbreviated 300X/400X form (8 digits), or a 3-digit public utility
-// code (112 and 911 excluded).
+// code. A country code is accepted and removed first.
 func IsValidService(value string) bool {
-	cleaned := cleanForCheck(value)
-	switch len(cleaned) {
-	case 11:
-		return serviceNGCRegex.MatchString(cleaned)
-	case 8:
-		return serviceAbbreviatedRegex.MatchString(cleaned)
-	case 3:
-		return publicUtilityCodes[cleaned]
-	default:
-		return false
-	}
+	return phoneRegex.MatchString(value) && isService(serviceDigits(value))
 }
 
 // FormatOptions controls Format.
 type FormatOptions struct {
-	// Mask picks the display pattern: "sn" (subscriber number only,
-	// default), "ddd" (DDD + number), "e164", "international", "service"
-	// or "auto" (chosen from the structure of the number).
+	// Mask picks the display pattern:
+	//   - "sn" (default): the number without the DDD, "98888-7777";
+	//   - "nanp": with the DDD, "(11) 98888-7777";
+	//   - "e164": "+5511988887777";
+	//   - "international": "+55 11 98888-7777";
+	//   - "service": a service number, "0800 123 4567" or "4004-1234";
+	//   - "auto": chosen from the structure of the number;
+	//   - "ddd": "(11)98888-7777", only for a complete number. Only this
+	//     library has it; prefer "nanp".
+	//
+	// "e164" and "international" write a service number as "service" does,
+	// since it is not dialed from abroad.
 	Mask string
+	// Obfuscate replaces the digits of the subscriber with '*', except the
+	// last 2: "(11) *****-**77".
+	Obfuscate bool
 }
 
-// Format formats a phone number according to Brazilian patterns. Without
-// options, the default mask is the subscriber number only (no DDD),
-// masked as far as the digits go.
-func Format(value string, opts ...FormatOptions) string {
-	mask := "sn"
-	if len(opts) > 0 && opts[0].Mask != "" {
-		mask = opts[0].Mask
+// Format formats a phone number, a string or a non-negative integer,
+// according to Brazilian patterns, as far as its digits go. Without options,
+// or with an unknown mask, the pattern is the number without the DDD.
+func Format(value interface{}, opts ...FormatOptions) string {
+	raw, ok := helpers.LookupString(value)
+	if !ok {
+		return ""
+	}
+	var o FormatOptions
+	if len(opts) > 0 {
+		o = opts[0]
+	}
+
+	national := nationalDigits(raw)
+	service := serviceDigits(raw)
+	mask := o.Mask
+	if mask == "auto" {
+		mask = autoMask(raw, national, service)
 	}
 
 	switch mask {
-	case "ddd":
-		return formatDDDAndNumber(value)
-	case "e164":
-		digits := Parse(value)
-		if len(digits) != 10 && len(digits) != 11 {
-			return ""
-		}
-		return "+55" + digits
-	case "international":
-		digits := Parse(value)
-		if len(digits) != 10 && len(digits) != 11 {
-			return ""
-		}
-		ddd := digits[:2]
-		number := digits[2:]
-		return "+55 " + ddd + " " + snMask(number)
 	case "service":
-		digits := helpers.OnlyNumbers(value)
-		if len(digits) == 11 {
-			return digits[:4] + " " + digits[4:7] + " " + digits[7:]
+		return formatService(service, o.Obfuscate)
+	case "e164", "international":
+		if isService(service) {
+			return formatService(service, o.Obfuscate)
 		}
-		if len(digits) == 8 {
-			return digits[:4] + "-" + digits[4:]
+		if national == "" {
+			return ""
 		}
-		return ""
-	case "auto":
-		if IsValidService(value) {
-			return Format(value, FormatOptions{Mask: "service"})
+		if mask == "e164" {
+			return "+55" + applyMask(national, byKind(national, "00########", "00#########"), o.Obfuscate)
 		}
-		if IsValidMobile(value) || IsValidLandline(value) {
-			return formatDDDAndNumber(value)
+		return "+55 " + applyMask(national, byKind(national, "00 ####-####", "00 #####-####"), o.Obfuscate)
+	case "ddd":
+		digits := Parse(raw)
+		if len(digits) != landlineSize && len(digits) != mobileSize {
+			return ""
 		}
-		return Format(value, FormatOptions{Mask: "sn"})
+		return applyMask(digits, byKind(digits, "(00)####-####", "(00)#####-####"), o.Obfuscate)
+	case "nanp":
+		typed := stripExplicitCountryCode(raw)
+		if len(typed) == landlineSize {
+			return applyMask(typed, "(00) ####-####", o.Obfuscate)
+		}
+		return applyMask(typed, "(00) #####-####", o.Obfuscate)
 	default:
-		digits := helpers.OnlyNumbers(value)
-		if len(digits) > 9 {
-			digits = digits[:9]
-		}
-		return snMask(digits)
+		return applyMask(stripExplicitCountryCode(raw), "#####-####", o.Obfuscate)
 	}
 }
 
-// snMask masks a digit string as "NNNNN-NNNN" (or as far as it goes).
-func snMask(digits string) string {
-	if len(digits) < 5 {
+func autoMask(value, national, service string) string {
+	digits := helpers.OnlyNumbers(value)
+	switch {
+	case isService(service):
+		return "service"
+	case national != digits:
+		return "international"
+	case len(digits) > len("988887777"):
+		return "nanp"
+	default:
+		return "sn"
+	}
+}
+
+func formatService(digits string, obfuscate bool) string {
+	switch {
+	case hasPrefix(digits, nonGeographicPrefixes):
+		return applyMask(digits, "0000 ### ####", obfuscate)
+	case hasPrefix(digits, abbreviatedRoots):
+		return applyMask(digits, "0000-####", obfuscate)
+	case obfuscate && !isService(digits):
+		return strings.Repeat("*", len(digits))
+	default:
 		return digits
 	}
-	return digits[:5] + "-" + digits[5:]
 }
 
-func formatDDDAndNumber(value string) string {
-	digits := Parse(value)
-	if len(digits) != 10 && len(digits) != 11 {
-		return ""
+func byKind(national, landline, mobile string) string {
+	if len(national) > landlineSize {
+		return mobile
 	}
-	ddd := digits[:2]
-	number := digits[2:]
-	return fmt.Sprintf("(%s)%s-%s", ddd, number[:len(number)-4], number[len(number)-4:])
+	return landline
+}
+
+// applyMask writes the digits over a pattern where '0' and '#' are slots, as
+// far as they go. To obfuscate is to write '*' over every '#' but the last 2
+// of the pattern.
+func applyMask(digits, pattern string, obfuscate bool) string {
+	if obfuscate {
+		hidden := strings.Count(pattern, "#") - 2
+		pattern = strings.Replace(pattern, "#", "*", hidden)
+	}
+	var b strings.Builder
+	for _, slot := range pattern {
+		if digits == "" {
+			break
+		}
+		switch slot {
+		case '0', '#':
+			b.WriteByte(digits[0])
+			digits = digits[1:]
+		case '*':
+			b.WriteByte('*')
+			digits = digits[1:]
+		default:
+			b.WriteRune(slot)
+		}
+	}
+	return b.String()
 }
 
 // RemoveSymbols removes common symbols from a phone number string: ()+-  and spaces.
@@ -258,51 +333,50 @@ func RemoveInternationalDialingCode(phoneNumber string) string {
 	return phoneNumber
 }
 
-// Parse removes phone formatting and keeps only digits, capped to 11
-// digits. A country code (+55, 0055 or a bare 55) is stripped first, only
-// when 10 or 11 digits are left, so a DDD of 55 is not mistaken for it.
-func Parse(value string) string {
-	cleaned := RemoveInternationalDialingCode(value)
-	digits := helpers.OnlyNumbers(cleaned)
-	if len(digits) > 11 {
-		digits = digits[:11]
+// Parse removes phone formatting from a string or a non-negative integer and
+// keeps only digits, capped to 11 digits. The country code goes first: always
+// when written as +55 or 0055, otherwise only when 10 or 11 digits are left,
+// so a DDD of 55 is not mistaken for it.
+func Parse(value interface{}) string {
+	raw, ok := helpers.LookupString(value)
+	if !ok {
+		return ""
 	}
-	return digits
+	digits := nationalDigits(raw)
+	return digits[:min(len(digits), mobileSize)]
 }
 
-// Generate generates a random valid Brazilian phone number.
-// phoneType can be "mobile", "landline", or "" (random choice).
-func Generate(phoneType string) string {
-	switch phoneType {
-	case "mobile":
-		return generateMobile()
-	case "landline":
-		return generateLandline()
-	default:
+// Generate generates a random valid Brazilian phone number: "mobile",
+// "landline" or "service". Without a type, or with any other, it is a mobile
+// or a landline at random.
+func Generate(phoneType ...string) string {
+	kind := ""
+	if len(phoneType) > 0 {
+		kind = phoneType[0]
+	}
+	if kind == "service" {
 		if rand.Intn(2) == 0 {
-			return generateMobile()
+			return pickRandom(nonGeographicPrefixes) + randomDigits(7)
 		}
-		return generateLandline()
+		return pickRandom(abbreviatedRoots) + randomDigits(5)
 	}
-}
 
-func generateDDD() string {
-	return fmt.Sprintf("%d%d", rand.Intn(9)+1, rand.Intn(9)+1)
-}
-
-func generateMobile() string {
-	ddd := generateDDD()
-	var buf strings.Builder
-	buf.WriteString(ddd)
-	buf.WriteByte('9')
-	for i := 0; i < 8; i++ {
-		buf.WriteByte(byte('0' + rand.Intn(10)))
+	ddd := pickRandom(validDDDs)
+	if kind == "landline" || kind != "mobile" && rand.Intn(2) == 0 {
+		// 6 is left out: Resolução Anatel nº 777/2025 retires it in 2027.
+		return ddd + pickRandom([]string{"2", "3", "4", "5"}) + randomDigits(7)
 	}
-	return buf.String()
+	return ddd + "9" + randomDigits(8)
 }
 
-func generateLandline() string {
-	ddd := generateDDD()
-	prefix := rand.Intn(5) + 2 // 2-6
-	return fmt.Sprintf("%s%d%07d", ddd, prefix, rand.Intn(10000000))
+func pickRandom(options []string) string {
+	return options[rand.Intn(len(options))]
+}
+
+func randomDigits(size int) string {
+	digits := make([]byte, size)
+	for i := range digits {
+		digits[i] = byte('0' + rand.Intn(10))
+	}
+	return string(digits)
 }

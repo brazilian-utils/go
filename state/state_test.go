@@ -1,6 +1,7 @@
 package state_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/brazilian-utils/go/state"
@@ -22,6 +23,17 @@ func TestGetByIbgeCode(t *testing.T) {
 		t.Errorf("Unexpected result for IBGE code 53: %+v", df)
 	}
 
+	for _, input := range []interface{}{"35/SP", " 35 ", "035", uint8(35), float64(35)} {
+		if res := state.GetByIbgeCode(input); res == nil || res.Code != "SP" {
+			t.Errorf("Failing for %#v \t Expected SP | Received: %+v", input, res)
+		}
+	}
+
+	for _, input := range []interface{}{-35, 35.9, "SP", "3550308", nil} {
+		if res := state.GetByIbgeCode(input); res != nil {
+			t.Errorf("Expected nil for %#v, got %+v", input, res)
+		}
+	}
 	if state.GetByIbgeCode("00") != nil {
 		t.Error("Expected nil for IBGE code 00")
 	}
@@ -117,9 +129,24 @@ func TestList(t *testing.T) {
 	if len(all) != 27 {
 		t.Errorf("Expected 27 states, got %d", len(all))
 	}
-	for i := 1; i < len(all); i++ {
-		if all[i].Name < all[i-1].Name {
-			t.Errorf("Expected states sorted by name, got %v before %v", all[i].Name, all[i-1].Name)
+
+	// Sorted by name, ignoring the accents ("Pará" before "Paraíba").
+	codes := ""
+	for _, s := range all {
+		codes += s.Code + " "
+		if s.Timezone == "" {
+			t.Errorf("Expected a time zone for %v", s.Code)
 		}
+	}
+	if expected := "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO "; codes != expected {
+		t.Errorf("Expected: %v | Received: %v", expected, codes)
+	}
+}
+
+func TestStateJSON(t *testing.T) {
+	res, err := json.Marshal(state.GetByIbgeCode(35))
+	expected := `{"code":"SP","name":"São Paulo","regionCode":"SE","regionName":"Sudeste","ibgeCode":35}`
+	if err != nil || string(res) != expected {
+		t.Errorf("Expected: %v | Received: %s (%v)", expected, res, err)
 	}
 }

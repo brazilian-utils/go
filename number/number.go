@@ -84,6 +84,8 @@ func ConvertToWords(value float64, opts ...ConvertToWordsOptions) string {
 	return convert(n, feminine)
 }
 
+// convert agrees the units and the thousands with the gender. "Milhão" and the
+// larger scales are masculine nouns, so they always count in the masculine.
 func convert(n int64, feminine bool) string {
 	if n == 0 {
 		return "zero"
@@ -108,7 +110,7 @@ func convert(n int64, feminine bool) string {
 			if s.value == 1000 && count == 1 {
 				groups = append(groups, group{"mil", int(count)})
 			} else {
-				groups = append(groups, group{convertGroup(int(count), feminine) + " " + scaleName, int(count)})
+				groups = append(groups, group{convertGroup(int(count), feminine && s.value == 1000) + " " + scaleName, int(count)})
 			}
 		}
 	}

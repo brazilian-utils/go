@@ -65,7 +65,7 @@ type Info struct {
 // GetInfo parses a legal process ID into its fields; returns nil when it is not
 // valid (see IsValid).
 func GetInfo(value string) *Info {
-	trimmed := strings.TrimSpace(value)
+	trimmed := helpers.TrimSpace(value)
 	if !processRegex.MatchString(trimmed) {
 		return nil
 	}

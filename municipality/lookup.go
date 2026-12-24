@@ -46,7 +46,7 @@ type GetCodeByNameParams struct {
 // GetCodeByName returns the 7-digit IBGE code of a municipality from its
 // name and state. Returns nil when no municipality matches.
 func GetCodeByName(params GetCodeByNameParams) *string {
-	stateCode := strings.ToUpper(strings.TrimSpace(params.StateCode))
+	stateCode := strings.ToUpper(helpers.TrimSpace(params.StateCode))
 	code, ok := codeByName()[nameKey{normalizeName(params.MunicipalityName), stateCode}]
 	if !ok {
 		return nil

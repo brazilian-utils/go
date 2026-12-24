@@ -13,8 +13,8 @@ const voterIDSize = 12
 // voterIDRegex accepts the sequential number (up to 8 digits, its leading
 // zeros may be left out), the federative union and the check digits, with
 // any of the usual separators between the groups of the mask.
-var voterIDRegex = regexp.MustCompile(`^` + helpers.MaskSeparators + `(?:(?:\d{1,4}` + helpers.MaskSeparators + `)?\d{4}|\d{1,3})` +
-	helpers.MaskSeparators + `\d{2}` + helpers.MaskSeparators + `\d{2}` + helpers.MaskSeparators + `$`)
+var voterIDRegex = regexp.MustCompile(`^` + helpers.Separators + `(?:(?:\d{1,4}` + helpers.Separators + `)?\d{4}|\d{1,3})` +
+	helpers.Separators + `\d{2}` + helpers.Separators + `\d{2}` + helpers.Separators + `$`)
 
 // Valid federative union codes (01-28)
 var validFederativeUnions = []string{

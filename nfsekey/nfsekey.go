@@ -48,7 +48,7 @@ type Info struct {
 // GetInfo parses an NFS-e access key into its fields; returns nil whenever
 // IsValid would return false.
 func GetInfo(value string) *Info {
-	fields := keyRegex.FindStringSubmatch(strings.TrimSpace(value))
+	fields := keyRegex.FindStringSubmatch(helpers.TrimSpace(value))
 	if fields == nil {
 		return nil
 	}
@@ -67,7 +67,7 @@ func GetInfo(value string) *Info {
 			return nil
 		}
 		taxIDType, taxID = "cpf", taxID[3:]
-	} else if !isValidCNPJ(taxID) {
+	} else if !cnpj.IsValid(taxID, cnpj.IsValidOptions{Version: 2}) {
 		return nil
 	}
 
@@ -96,15 +96,6 @@ func GetInfo(value string) *Info {
 		Code:                 fields[6],
 		CheckDigit:           checkDigit,
 	}
-}
-
-// isValidCNPJ validates a numeric or alphanumeric CNPJ. The version 2 of
-// cnpj.IsValid does not reject the repeated digits the version 1 does.
-func isValidCNPJ(value string) bool {
-	if helpers.IsDigits(value) {
-		return cnpj.IsValid(value)
-	}
-	return cnpj.IsValid(value, cnpj.IsValidOptions{Version: 2})
 }
 
 // IsValid validates the 50-character access key of a national NFS-e: the

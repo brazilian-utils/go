@@ -5,6 +5,7 @@ package text
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -26,173 +27,247 @@ func RemoveAccents(value string) string {
 	return b.String()
 }
 
+func wordSet(words ...string) map[string]bool {
+	set := make(map[string]bool, len(words))
+	for _, word := range words {
+		set[word] = true
+	}
+	return set
+}
+
 // defaultPrepositions stay lower case between two words.
-var defaultPrepositions = map[string]bool{
-	"de": true, "da": true, "do": true, "das": true, "dos": true,
-	"e": true, "em": true, "a": true, "o": true, "as": true, "os": true,
-	"no": true, "na": true, "nos": true, "nas": true,
-}
+var defaultPrepositions = wordSet(
+	"a", "ao", "aos", "à", "às", "ante", "após", "até", "com", "da", "das",
+	"de", "do", "dos", "del", "della", "den", "der", "di", "du", "e", "em",
+	"na", "nas", "no", "nos", "num", "numa", "o", "para", "pela", "pelas",
+	"pelo", "pelos", "perante", "por", "sem", "sob", "sobre", "van", "von",
+)
 
-// defaultDesignations are upper-cased in full. "SA" without dots is
-// intentionally absent: it is left alone (the surname "Sá").
-var defaultDesignations = map[string]bool{
-	"LTDA": true, "S.A.": true, "ME": true, "EPP": true, "EIRELI": true,
-	"CNPJ": true, "CPF": true, "MEI": true,
-}
+// companyDesignations are also the only words that keep a trailing
+// designation before them in upper case. "SA" without punctuation is
+// intentionally absent: it may be the surname "Sá".
+var companyDesignations = wordSet(
+	"CIA", "EIRELI", "EPP", "LTDA", "ME", "MEI", "S.A", "S.A.", "S.S.",
+	"S/A", "S/S", "SCP",
+)
 
-var brazilianUFs = map[string]bool{
-	"AC": true, "AL": true, "AP": true, "AM": true, "BA": true, "CE": true,
-	"DF": true, "ES": true, "GO": true, "MA": true, "MT": true, "MS": true,
-	"MG": true, "PA": true, "PB": true, "PR": true, "PE": true, "PI": true,
-	"RJ": true, "RN": true, "RS": true, "RO": true, "RR": true, "SC": true,
-	"SP": true, "SE": true, "TO": true,
-}
+// trailingDesignation is only upper-cased as the last word or right before
+// another company designation: elsewhere it is the pronoun "me".
+const trailingDesignation = "ME"
 
-// CapitalizeOptions controls Capitalize.
+// defaultDesignations are upper-cased in full: the company designations,
+// the document abbreviations and the roman numerals from II to XXXIX, but
+// "VI", the same as the verb form "vi".
+var defaultDesignations = func() map[string]bool {
+	set := wordSet(
+		"CEP", "CNPJ", "CPF", "RG", "UF",
+		"II", "III", "IV", "VII", "VIII", "IX",
+		"XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX",
+		"XX", "XXI", "XXII", "XXIII", "XXIV", "XXV", "XXVI", "XXVII", "XXVIII", "XXIX",
+		"XXX", "XXXI", "XXXII", "XXXIII", "XXXIV", "XXXV", "XXXVI", "XXXVII", "XXXVIII", "XXXIX",
+	)
+	for word := range companyDesignations {
+		set[word] = true
+	}
+	return set
+}()
+
+var brazilianUFs = wordSet(
+	"AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS",
+	"MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC",
+	"SP", "SE", "TO",
+)
+
+// ufSeparators come between a city and its state at the end of an address.
+var ufSeparators = []string{" - ", " – ", ", "}
+
+// CapitalizeOptions controls Capitalize. The case of the words in both
+// lists is ignored.
 type CapitalizeOptions struct {
 	// Prepositions, when non-nil, replaces the default list of words that
 	// stay lower case between two other words.
 	Prepositions map[string]bool
 	// Designations, when non-nil, replaces the default list of words that
-	// are always upper-cased in full.
+	// are upper-cased in full.
 	Designations map[string]bool
 }
 
-func isDelimiter(r rune) bool {
-	return r == ' ' || r == '\t' || r == '\n' || r == '\r' ||
-		r == '-' || r == '/' || r == '\''
-}
-
-func isRomanNumeral(word string) bool {
-	if len(word) < 2 {
-		return false
-	}
-	for _, r := range strings.ToUpper(word) {
-		switch r {
-		case 'I', 'V', 'X', 'L', 'C', 'D', 'M':
-		default:
-			return false
+// foldWords returns the words of a set in the case fold gives them.
+func foldWords(words map[string]bool, fold func(string) string) map[string]bool {
+	set := make(map[string]bool, len(words))
+	for word, in := range words {
+		if in {
+			set[fold(word)] = true
 		}
 	}
-	return true
+	return set
 }
 
-// Capitalize capitalizes a string the way a Brazilian name, company name
-// or address is written: the first letter of each word, with
-// prepositions/articles kept lower case between two words, recognized
-// company designations and roman numerals upper-cased, and a state code
-// right after a '/' upper-cased.
-func Capitalize(value string, opts ...CapitalizeOptions) string {
-	if value == "" {
-		return ""
-	}
+const apostrophes = "'’‘"
 
+// punctuation has the separators kept as they are, one token each.
+const punctuation = "-/" + apostrophes + `(){}[]"“”:;,`
+
+func isSpace(r rune) bool {
+	return unicode.IsSpace(r) && r != '\u0085' || r == '\ufeff'
+}
+
+// token is a word, a run of whitespace (written as one space) or a single
+// punctuation mark.
+type token struct {
+	text   string
+	isWord bool
+}
+
+func (t token) isOneOf(marks string) bool {
+	return !t.isWord && strings.Contains(marks, t.text)
+}
+
+func tokenize(value string) []token {
+	var tokens []token
+	inWord, inSpace := false, false
+	for _, r := range strings.TrimFunc(value, isSpace) {
+		space := isSpace(r)
+		mark := strings.ContainsRune(punctuation, r)
+		switch {
+		case space && !inSpace:
+			tokens = append(tokens, token{text: " "})
+		case mark:
+			tokens = append(tokens, token{text: string(r)})
+		case !space && inWord:
+			tokens[len(tokens)-1].text += string(r)
+		case !space:
+			tokens = append(tokens, token{text: string(r), isWord: true})
+		}
+		inWord, inSpace = !space && !mark, space
+	}
+	return tokens
+}
+
+// nextWord returns the index of the first word after index, or len(tokens).
+func nextWord(tokens []token, index int) int {
+	for i := index + 1; i < len(tokens); i++ {
+		if tokens[i].isWord {
+			return i
+		}
+	}
+	return len(tokens)
+}
+
+// lookAhead returns the word after index, whole when it is a designation
+// written with a slash ("S/A"), and whether only whitespace, hyphens,
+// slashes and apostrophes come before it. The word is "" when there is none.
+func lookAhead(tokens []token, index int) (next string, joined bool) {
+	position := nextWord(tokens, index)
+	if position == len(tokens) {
+		return "", false
+	}
+	joined = true
+	for _, t := range tokens[index+1 : position] {
+		joined = joined && t.isOneOf(" -/"+apostrophes)
+	}
+	next = tokens[position].text
+	if position+1 < len(tokens) && tokens[position+1].text == "/" {
+		end := min(nextWord(tokens, position)+1, len(tokens))
+		for _, t := range tokens[position+1 : end] {
+			next += t.text
+		}
+	}
+	return next, joined
+}
+
+// Capitalize capitalizes a string the way a Brazilian name, company name or
+// address is written: the first letter of each word, with prepositions and
+// articles kept lower case between two words, company designations, document
+// abbreviations and roman numerals upper-cased, a state code upper-cased
+// after a '/' or at the end of an address ("São Paulo - SP"), and the "d" of
+// "d'Oeste" lower-cased. The surrounding whitespace is removed and each inner
+// run of it becomes one space.
+func Capitalize(value string, opts ...CapitalizeOptions) string {
 	prepositions := defaultPrepositions
 	designations := defaultDesignations
 	if len(opts) > 0 {
 		if opts[0].Prepositions != nil {
-			prepositions = opts[0].Prepositions
+			prepositions = foldWords(opts[0].Prepositions, strings.ToLower)
 		}
 		if opts[0].Designations != nil {
-			designations = opts[0].Designations
+			designations = foldWords(opts[0].Designations, strings.ToUpper)
 		}
 	}
 
-	runes := []rune(value)
+	tokens := tokenize(value)
+	var output []string
+	firstWord := true
 
-	// Tokenize into words (runs of non-delimiter chars) and delimiters,
-	// remembering, for each word, the delimiter immediately before it and
-	// whether it's the first/last word.
-	type token struct {
-		text      string
-		isWord    bool
-		prevDelim rune
-	}
-
-	var tokens []token
-	var cur strings.Builder
-	var prevDelim rune
-	flush := func() {
-		if cur.Len() > 0 {
-			tokens = append(tokens, token{text: cur.String(), isWord: true, prevDelim: prevDelim})
-			cur.Reset()
-		}
-	}
-
-	i := 0
-	for i < len(runes) {
-		r := runes[i]
-		if isDelimiter(r) {
-			flush()
-			if r == ' ' || r == '\t' || r == '\n' || r == '\r' {
-				// collapse whitespace runs into a single space
-				for i < len(runes) && (runes[i] == ' ' || runes[i] == '\t' || runes[i] == '\n' || runes[i] == '\r') {
-					i++
-				}
-				tokens = append(tokens, token{text: " "})
-				prevDelim = ' '
-			} else {
-				tokens = append(tokens, token{text: string(r)})
-				prevDelim = r
-				i++
-			}
-			continue
-		}
-		cur.WriteRune(r)
-		i++
-	}
-	flush()
-
-	// Index of first/last word tokens.
-	firstWord, lastWord := -1, -1
-	for idx, t := range tokens {
-		if t.isWord {
-			if firstWord == -1 {
-				firstWord = idx
-			}
-			lastWord = idx
-		}
-	}
-
-	var out strings.Builder
-	for idx, t := range tokens {
+	for i, t := range tokens {
 		if !t.isWord {
-			out.WriteString(t.text)
+			output = append(output, t.text)
 			continue
 		}
 
-		word := t.text
-		upper := strings.ToUpper(word)
+		lower, upper := strings.ToLower(t.text), strings.ToUpper(t.text)
+		next, joined := lookAhead(tokens, i)
+		afterApostrophe := i > 0 && tokens[i-1].isOneOf(apostrophes)
+		beforeApostrophe := i+2 < len(tokens) && tokens[i+1].isOneOf(apostrophes) && tokens[i+2].isWord
+
+		// "S/A" and "S/S" are three tokens, the first two already written.
+		written := output[max(len(output)-2, 0):]
+		designation := strings.ToUpper(strings.Join(written, "")) + upper
 
 		switch {
-		case designations[upper]:
-			out.WriteString(upper)
-		case t.prevDelim == '/' && brazilianUFs[upper]:
-			out.WriteString(upper)
-		case isRomanNumeral(word):
-			out.WriteString(upper)
-		case prepositions[strings.ToLower(word)] && idx != firstWord && idx != lastWord:
-			out.WriteString(strings.ToLower(word))
+		case len(written) > 0 && designations[designation]:
+			output = append(output[:len(output)-len(written)], designation)
+		case afterApostrophe && utf8.RuneCountInString(lower) == 1, // "Bob's"
+			beforeApostrophe && lower == "d", // "d'Oeste"
+			!firstWord && joined && prepositions[lower]:
+			output = append(output, lower)
+		case designations[upper] && isDesignationPosition(tokens, i, next, joined, designations),
+			brazilianUFs[upper] && isStatePosition(output, next):
+			output = append(output, upper)
 		default:
-			out.WriteString(titleCaseWord(word))
+			output = append(output, titleCaseWord(t.text))
 		}
+		firstWord = false
 	}
 
-	return out.String()
+	return strings.Join(output, "")
+}
+
+// isDesignationPosition tells whether the designation at index is upper
+// case there, given what lookAhead returned.
+func isDesignationPosition(tokens []token, index int, next string, joined bool, designations map[string]bool) bool {
+	if strings.ToUpper(tokens[index].text) != trailingDesignation {
+		return true
+	}
+	// "diga-me": the pronoun.
+	if index > 0 && tokens[index-1].isOneOf("-"+apostrophes) {
+		return false
+	}
+	next = strings.ToUpper(next)
+	return next == "" || joined && companyDesignations[next] && designations[next]
+}
+
+// isStatePosition tells whether a state code is one, and not an ordinary
+// word, after what is already written.
+func isStatePosition(output []string, next string) bool {
+	if len(output) > 0 && output[len(output)-1] == "/" {
+		return true
+	}
+	if next != "" {
+		return false
+	}
+	written := strings.Join(output[max(len(output)-3, 0):], "")
+	for _, separator := range ufSeparators {
+		if strings.HasSuffix(written, separator) {
+			return true
+		}
+	}
+	return false
 }
 
 // titleCaseWord upper-cases the first rune (if it is a letter) and
 // lower-cases the rest.
 func titleCaseWord(word string) string {
-	runes := []rune(word)
-	if len(runes) == 0 {
-		return word
-	}
-
-	var b strings.Builder
-	b.WriteRune(unicode.ToUpper(runes[0]))
-	for _, r := range runes[1:] {
-		b.WriteRune(unicode.ToLower(r))
-	}
-	return b.String()
+	first, size := utf8.DecodeRuneInString(word)
+	return string(unicode.ToUpper(first)) + strings.ToLower(word[size:])
 }

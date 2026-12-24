@@ -17,9 +17,9 @@ var numericRegex = helpers.DigitGroupsRegexp(2, 3, 3, 4, 2)
 
 // alphanumericRegex accepts the same mask as numericRegex. The check digits
 // are always numeric.
-var alphanumericRegex = regexp.MustCompile(`^[` + helpers.Whitespace + `]*[0-9A-Za-z]{2}` + helpers.MaskSeparators +
-	`[0-9A-Za-z]{3}` + helpers.MaskSeparators + `[0-9A-Za-z]{3}` + helpers.MaskSeparators +
-	`[0-9A-Za-z]{4}` + helpers.MaskSeparators + `\d{2}[` + helpers.Whitespace + `]*$`)
+var alphanumericRegex = regexp.MustCompile(`^[` + helpers.Whitespace + `]*[0-9A-Za-z]{2}` + helpers.Separators +
+	`[0-9A-Za-z]{3}` + helpers.Separators + `[0-9A-Za-z]{3}` + helpers.Separators +
+	`[0-9A-Za-z]{4}` + helpers.Separators + `\d{2}[` + helpers.Whitespace + `]*$`)
 
 // IsValidOptions controls IsValid.
 type IsValidOptions struct {

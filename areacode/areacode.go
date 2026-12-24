@@ -5,9 +5,12 @@ package areacode
 import (
 	_ "embed"
 	"encoding/json"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/brazilian-utils/go/helpers"
 )
 
 //go:embed data.json
@@ -28,9 +31,9 @@ type sourceFile struct {
 }
 
 var (
-	all      []Info
-	byCode   map[int]Info
-	byState  map[string][]int
+	all     []Info
+	byCode  map[int]Info
+	byState map[string][]int
 )
 
 func init() {
@@ -54,11 +57,12 @@ func init() {
 }
 
 // GetInfo returns the state and region a DDD (area code) belongs to.
-// areaCode may be a string or a non-negative integer. Returns nil for a
-// DDD not in use, a negative or non-integer number, or anything else.
+// areaCode may be a string, whose other characters are ignored, or a
+// non-negative integer. Returns nil for a DDD not in use, a negative or
+// non-integer number, or anything else.
 func GetInfo(areaCode interface{}) *Info {
-	n, ok := toInt(areaCode)
-	if !ok || n < 0 {
+	n, ok := readCode(areaCode)
+	if !ok {
 		return nil
 	}
 	info, ok := byCode[n]
@@ -73,7 +77,7 @@ func GetInfo(areaCode interface{}) *Info {
 // ascending. stateCode is matched case-insensitively. Returns an empty
 // list when stateCode is not a Brazilian state.
 func ListByState(stateCode string) []int {
-	codes, ok := byState[strings.ToUpper(strings.TrimSpace(stateCode))]
+	codes, ok := byState[strings.ToUpper(helpers.TrimSpace(stateCode))]
 	if !ok {
 		return []int{}
 	}
@@ -82,24 +86,16 @@ func ListByState(stateCode string) []int {
 	return result
 }
 
-func toInt(value interface{}) (int, bool) {
-	switch v := value.(type) {
-	case int:
-		return v, true
-	case int64:
-		return int(v), true
-	case float64:
-		return int(v), true
-	case string:
-		if v == "" {
-			return 0, false
-		}
-		n, err := strconv.Atoi(v)
-		if err != nil {
-			return 0, false
-		}
-		return n, true
-	default:
+// readCode returns the number written in the digits of a string or given as a
+// non-negative integer, which may also come as a float64 (a JSON number).
+func readCode(value interface{}) (int, bool) {
+	if f, ok := value.(float64); ok && f == math.Trunc(f) && math.Abs(f) <= helpers.MaxSafeInteger {
+		value = int64(f)
+	}
+	raw, ok := helpers.LookupString(value)
+	if !ok {
 		return 0, false
 	}
+	n, err := strconv.Atoi(helpers.OnlyNumbers(raw))
+	return n, err == nil
 }

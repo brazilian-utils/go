@@ -47,7 +47,7 @@ var (
 )
 
 func stripPrefix(value string) string {
-	return idPrefixRegex.ReplaceAllString(strings.TrimSpace(value), "")
+	return idPrefixRegex.ReplaceAllString(helpers.TrimSpace(value), "")
 }
 
 // sanitize keeps the digits of a key and, only where the CNPJ may have them,
@@ -100,7 +100,7 @@ func Format(value interface{}, opts ...FormatOptions) string {
 // guessable, and the check digit (modulus 11 over the first 43 characters)
 // must match.
 func IsValid(value string) bool {
-	body := strings.TrimSpace(stripPrefix(value))
+	body := helpers.TrimSpace(stripPrefix(value))
 	if !maskRegex.MatchString(body) {
 		return false
 	}
