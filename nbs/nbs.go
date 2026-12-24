@@ -12,6 +12,8 @@ import (
 	"github.com/brazilian-utils/go/helpers"
 )
 
+//go:generate go run ../internal/generate/nbs
+
 //go:embed data.json
 var rawData []byte
 

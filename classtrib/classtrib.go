@@ -10,6 +10,8 @@ import (
 	"github.com/brazilian-utils/go/helpers"
 )
 
+//go:generate go run ../internal/generate/ibscbs
+
 //go:embed data.json
 var rawData []byte
 
