@@ -18,6 +18,13 @@ var isValidTests = []struct {
 	{"abc", false},
 	{"", false},
 	{101, true},
+	{" 101 ", true},
+	{int64(900), true},
+	{uint(500), true},
+	{" 1 01", false},
+	{-101, false},
+	{101.0, false},
+	{nil, false},
 }
 
 func TestIsValid(t *testing.T) {

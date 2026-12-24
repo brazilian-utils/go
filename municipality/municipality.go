@@ -5,7 +5,7 @@ package municipality
 import (
 	_ "embed"
 	"encoding/json"
-	"fmt"
+	"strings"
 
 	"github.com/brazilian-utils/go/helpers"
 )
@@ -48,17 +48,11 @@ func init() {
 // be a string or a non-negative integer. Returns nil when the code is
 // not 7 digits long or matches no municipality.
 func GetByCode(code interface{}) *Municipality {
-	var digits string
-	switch v := code.(type) {
-	case int:
-		digits = fmt.Sprintf("%d", v)
-	case int64:
-		digits = fmt.Sprintf("%d", v)
-	case string:
-		digits = helpers.OnlyNumbers(v)
-	default:
+	raw, ok := helpers.LookupString(code)
+	if !ok {
 		return nil
 	}
+	digits := helpers.OnlyNumbers(raw)
 	if len(digits) != codeSize {
 		return nil
 	}
@@ -71,9 +65,9 @@ func GetByCode(code interface{}) *Municipality {
 }
 
 // List returns the Brazilian municipalities, sorted by name: every one
-// of them when stateCode is omitted, or those of one state (matched
-// case-sensitively) otherwise. An empty or unknown stateCode returns an
-// empty list.
+// of them when stateCode is omitted, or those of one state (ignoring case
+// and surrounding whitespace) otherwise. An empty or unknown stateCode
+// returns an empty list.
 func List(stateCode ...string) []Municipality {
 	if len(stateCode) == 0 {
 		result := make([]Municipality, len(all))
@@ -81,11 +75,7 @@ func List(stateCode ...string) []Municipality {
 		return result
 	}
 
-	code := stateCode[0]
-	if code == "" {
-		return []Municipality{}
-	}
-
+	code := strings.ToUpper(strings.TrimSpace(stateCode[0]))
 	result := make([]Municipality, 0)
 	for _, m := range all {
 		if m.StateCode == code {
