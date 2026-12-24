@@ -13,6 +13,8 @@ import (
 	"github.com/brazilian-utils/go/helpers"
 )
 
+//go:generate go run ../internal/generate/cid10
+
 //go:embed data.json
 var rawData []byte
 
