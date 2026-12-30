@@ -1,5 +1,4 @@
 {
-  "bank.list#whole-table": "the table here is a newer one of the Banco Central (2026-12-24)",
   "bankAccount.isValid#[null]": "the Go signature does not take this argument: <nil> does not fit bankaccount.IsValidParams",
   "bankAccount.isValid#[{\"bankCode\":\"246\",\"agency\":\"1234\",\"account\":\"123456\",\"digit\":6}]": "the Go signature does not take this argument: 6 does not fit string",
   "bankAccount.isValid#[{\"bankCode\":\"246\",\"agency\":\"1234\",\"account\":123456,\"digit\":\"6\"}]": "the Go signature does not take this argument: 123456 does not fit string",
