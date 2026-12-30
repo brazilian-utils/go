@@ -1,14 +1,16 @@
 package cep
 
 import (
+	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/brazilian-utils/go/helpers"
+	"github.com/brazilian-utils/go/text"
 )
 
 // Address represents the address data returned by the ViaCEP API.
@@ -16,13 +18,17 @@ type Address struct {
 	CEP         string `json:"cep"`
 	Logradouro  string `json:"logradouro"`
 	Complemento string `json:"complemento"`
-	Bairro      string `json:"bairro"`
-	Localidade  string `json:"localidade"`
-	UF          string `json:"uf"`
-	IBGE        string `json:"ibge"`
-	GIA         string `json:"gia"`
-	DDD         string `json:"ddd"`
-	SIAFI       string `json:"siafi"`
+	// Unidade is the establishment the CEP belongs to; empty for a street.
+	Unidade    string `json:"unidade"`
+	Bairro     string `json:"bairro"`
+	Localidade string `json:"localidade"`
+	UF         string `json:"uf"`
+	Estado     string `json:"estado"`
+	Regiao     string `json:"regiao"`
+	IBGE       string `json:"ibge"`
+	GIA        string `json:"gia"`
+	DDD        string `json:"ddd"`
+	SIAFI      string `json:"siafi"`
 }
 
 // viaCEPError is the response shape when a CEP is not found.
@@ -62,11 +68,16 @@ var validUFs = []string{
 }
 
 // GetAddressFromCEP fetches address information for a given CEP using the ViaCEP API.
+// cep may be a string, whose other characters are ignored, or a non-negative
+// integer, which may have lost the leading zero ("01001000" is 1001000).
 // Returns an error if the CEP is invalid or not found.
-func GetAddressFromCEP(cep string) (*Address, error) {
-	cleaned := helpers.OnlyNumbers(cep)
-	if !IsValid(cleaned) {
-		return nil, fmt.Errorf("invalid CEP: %s", cep)
+//
+// Prefer GetAddressInfo, which also asks another service and tells the kinds
+// of error apart.
+func GetAddressFromCEP(cep interface{}) (*Address, error) {
+	cleaned, ok := readLookupCEP(cep)
+	if !ok {
+		return nil, fmt.Errorf("invalid CEP: %v", cep)
 	}
 
 	reqURL := fmt.Sprintf("%s/%s/json/", baseAPIURL, cleaned)
@@ -85,7 +96,7 @@ func GetAddressFromCEP(cep string) (*Address, error) {
 
 	var errResp viaCEPError
 	if json.Unmarshal(raw, &errResp) == nil && bool(errResp.Erro) {
-		return nil, fmt.Errorf("CEP not found: %s", cep)
+		return nil, fmt.Errorf("CEP not found: %v", cep)
 	}
 
 	var addr Address
@@ -108,45 +119,44 @@ type GetCEPFromAddressParams struct {
 	Street string
 }
 
-// GetCEPFromAddress fetches CEP options for a given address using the
-// ViaCEP API.
+// minAddressPart is the least number of characters ViaCEP accepts in the city
+// and in the street.
+const minAddressPart = 3
+
+// GetCEPFromAddress looks up the CEPs of a street using the ViaCEP API, which
+// returns at most 50 addresses. The city and the street need at least 3
+// characters; accents and surrounding whitespace are ignored. Network failures
+// are retried. The error of an invalid address wraps ErrValidation, that of an
+// address without results ErrNotFound, and that of an HTTP error ErrService.
 func GetCEPFromAddress(params GetCEPFromAddressParams) ([]Address, error) {
-	federalUnit := strings.ToUpper(strings.TrimSpace(params.UF))
-	city := strings.TrimSpace(params.City)
-	street := strings.TrimSpace(params.Street)
-
+	federalUnit := strings.ToUpper(helpers.TrimSpace(params.UF))
 	if !helpers.Contains(validUFs, federalUnit) {
-		return nil, fmt.Errorf("invalid UF: %s", params.UF)
+		return nil, fmt.Errorf("%w: UF %q", ErrValidation, params.UF)
+	}
+	city := helpers.TrimSpace(text.RemoveAccents(params.City))
+	street := helpers.TrimSpace(text.RemoveAccents(params.Street))
+	if utf8.RuneCountInString(city) < minAddressPart || utf8.RuneCountInString(street) < minAddressPart {
+		return nil, fmt.Errorf("%w: city and street need at least %d characters", ErrValidation, minAddressPart)
 	}
 
-	if city == "" {
-		return nil, errors.New("city must not be empty")
-	}
-	if street == "" {
-		return nil, errors.New("street must not be empty")
-	}
-
-	reqURL := fmt.Sprintf("%s/%s/%s/%s/json/",
-		baseAPIURL,
-		url.PathEscape(federalUnit),
-		url.PathEscape(city),
-		url.PathEscape(street),
-	)
-
-	resp, err := http.Get(reqURL)
+	response, err := getWithRetry(context.Background(), fmt.Sprintf("%s/%s/%s/%s/json/",
+		baseAPIURL, federalUnit, url.PathEscape(city), url.PathEscape(street)))
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch address: %w", err)
 	}
-	defer resp.Body.Close()
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode > 299 {
+		return nil, fmt.Errorf("%w: unexpected status %s", ErrService, response.Status)
+	}
 
-	var addresses []Address
-	if err := json.NewDecoder(resp.Body).Decode(&addresses); err != nil {
+	var body json.RawMessage
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
-
-	if len(addresses) == 0 {
-		return nil, fmt.Errorf("no results found for: %s - %s - %s", federalUnit, city, street)
+	// ViaCEP answers an object instead of a list when it finds nothing.
+	var addresses []Address
+	if json.Unmarshal(body, &addresses) != nil || len(addresses) == 0 {
+		return nil, fmt.Errorf("%w: %s - %s - %s", ErrNotFound, federalUnit, params.City, params.Street)
 	}
-
 	return addresses, nil
 }

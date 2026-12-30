@@ -79,3 +79,12 @@ func TestListByAreaCode(t *testing.T) {
 		}
 	}
 }
+
+func TestGetCodeByNameWhitespace(t *testing.T) {
+	for _, name := range []string{"São\u00a0Paulo", "São \u2028\vPaulo", "\ufeffSão\tPaulo\n"} {
+		code := municipality.GetCodeByName(municipality.GetCodeByNameParams{MunicipalityName: name, StateCode: "SP"})
+		if code == nil || *code != "3550308" {
+			t.Errorf("Failing for %q \t Expected: 3550308 | Received: %v", name, code)
+		}
+	}
+}

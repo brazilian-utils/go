@@ -34,7 +34,7 @@ type IsValidParams struct {
 // state: length, prefix (when the state fixes one) and check digits. An
 // unknown state is invalid.
 func IsValid(params IsValidParams) bool {
-	uf := strings.ToUpper(strings.TrimSpace(params.State))
+	uf := strings.ToUpper(helpers.TrimSpace(params.State))
 	validator, ok := validators[uf]
 	if !ok {
 		return false

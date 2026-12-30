@@ -34,7 +34,7 @@ func Generate(state ...string) string {
 // fiscalRegion returns the 9th digit of a CPF issued in a state, or an empty
 // string for an unknown state.
 func fiscalRegion(state string) string {
-	code := strings.ToUpper(strings.TrimSpace(state))
+	code := strings.ToUpper(helpers.TrimSpace(state))
 	for region, states := range statesByFiscalRegion {
 		if helpers.Contains(states, code) {
 			return string(region)

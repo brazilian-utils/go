@@ -102,7 +102,7 @@ func IsValid(params IsValidParams) bool {
 	if !brazilianUFs[uf] {
 		return false
 	}
-	return params.State == "" || uf == strings.ToUpper(strings.TrimSpace(params.State))
+	return params.State == "" || uf == strings.ToUpper(helpers.TrimSpace(params.State))
 }
 
 // croUF returns the UF of a CRO registration, or an empty string when it does

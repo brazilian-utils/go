@@ -1,6 +1,7 @@
 package municipality
 
 import (
+	"regexp"
 	"strings"
 	"sync"
 
@@ -25,12 +26,14 @@ var codeByName = sync.OnceValue(func() map[nameKey]string {
 	return index
 })
 
+var spaceRegex = regexp.MustCompile(`[` + helpers.Whitespace + `]+`)
+
 // normalizeName drops accents, case, repeated whitespace and the variants of
 // the apostrophe.
 func normalizeName(name string) string {
 	name = strings.ToUpper(apostrophes.Replace(text.RemoveAccents(name)))
 	name = strings.ReplaceAll(name, "ß", "SS")
-	return strings.Join(strings.Fields(name), " ")
+	return spaceRegex.ReplaceAllString(helpers.TrimSpace(name), " ")
 }
 
 // apostrophes writes the variants of the apostrophe the way the names do.
@@ -50,7 +53,7 @@ type GetCodeByNameParams struct {
 // GetCodeByName returns the 7-digit IBGE code of a municipality from its
 // name and state. Returns nil when no municipality matches.
 func GetCodeByName(params GetCodeByNameParams) *string {
-	stateCode := strings.ToUpper(strings.TrimSpace(params.StateCode))
+	stateCode := strings.ToUpper(helpers.TrimSpace(params.StateCode))
 	code, ok := codeByName()[nameKey{normalizeName(params.MunicipalityName), stateCode}]
 	if !ok {
 		return nil

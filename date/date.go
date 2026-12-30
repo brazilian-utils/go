@@ -2,6 +2,7 @@ package date
 
 import (
 	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/brazilian-utils/go/helpers"
@@ -20,37 +21,70 @@ var monthNames = []string{
 	"setembro", "outubro", "novembro", "dezembro",
 }
 
-// ConvertDateToText converts a date in Brazilian format (dd/mm/yyyy) to its
-// Portuguese text representation.
-// Returns empty string if the date is invalid.
-func ConvertDateToText(date string) string {
-	var t time.Time
-	var err error
+var weekdayNames = []string{
+	"domingo", "segunda-feira", "terça-feira", "quarta-feira",
+	"quinta-feira", "sexta-feira", "sábado",
+}
 
-	switch {
-	case dateRegex.MatchString(date):
-		t, err = time.Parse("02/01/2006", date)
-	case isoDateRegex.MatchString(date):
-		t, err = time.Parse("2006-01-02", date)
-	default:
+// ConvertDateToTextOptions controls ConvertDateToText.
+type ConvertDateToTextOptions struct {
+	// Style is "full" (default), with the day and the year in words, or
+	// "month", with only the month in words ("1º de janeiro de 2024").
+	Style string
+	// Weekday writes the day of the week first ("segunda-feira, ...").
+	Weekday bool
+}
+
+// ConvertDateToText converts a date to its Portuguese text representation.
+// The value is a time.Time or a string in the Brazilian (dd/mm/yyyy) or ISO
+// (yyyy-mm-dd) format. Returns an empty string for anything else, a date
+// that does not exist, a year before 1 or the zero time.Time.
+func ConvertDateToText(value interface{}, opts ...ConvertDateToTextOptions) string {
+	t, ok := readDate(value)
+	if !ok || t.Year() < 1 {
 		return ""
 	}
-	if err != nil {
-		return ""
+	var o ConvertDateToTextOptions
+	if len(opts) > 0 {
+		o = opts[0]
 	}
 
-	day := t.Day()
-	month := int(t.Month())
-	year := t.Year()
-
-	var dayStr string
-	if day == 1 {
-		dayStr = "primeiro"
-	} else {
-		dayStr = helpers.NumberToPortuguese(int64(day))
+	day := helpers.NumberToPortuguese(int64(t.Day()))
+	year := helpers.NumberToPortuguese(int64(t.Year()))
+	if o.Style == "month" {
+		day = strconv.Itoa(t.Day())
+		year = strconv.Itoa(t.Year())
+	}
+	if t.Day() == 1 {
+		day = "primeiro"
+		if o.Style == "month" {
+			day = "1º"
+		}
 	}
 
-	yearStr := helpers.NumberToPortuguese(int64(year))
+	words := day + " de " + monthNames[t.Month()] + " de " + year
+	if o.Weekday {
+		return weekdayNames[t.Weekday()] + ", " + words
+	}
+	return words
+}
 
-	return dayStr + " de " + monthNames[month] + " de " + yearStr
+func readDate(value interface{}) (time.Time, bool) {
+	switch v := value.(type) {
+	case time.Time:
+		return v, !v.IsZero()
+	case string:
+		layout := ""
+		switch {
+		case dateRegex.MatchString(v):
+			layout = "02/01/2006"
+		case isoDateRegex.MatchString(v):
+			layout = "2006-01-02"
+		default:
+			return time.Time{}, false
+		}
+		t, err := time.Parse(layout, v)
+		return t, err == nil
+	}
+	return time.Time{}, false
 }

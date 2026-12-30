@@ -4,8 +4,6 @@
 package csosn
 
 import (
-	"strings"
-
 	"github.com/brazilian-utils/go/helpers"
 )
 
@@ -21,5 +19,5 @@ var validCodes = map[string]bool{
 // masked value is rejected.
 func IsValid(value interface{}) bool {
 	raw, ok := helpers.LookupString(value)
-	return ok && validCodes[strings.TrimSpace(raw)]
+	return ok && validCodes[helpers.TrimSpace(raw)]
 }

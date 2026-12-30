@@ -1,8 +1,10 @@
 package phone_test
 
 import (
+	"fmt"
 	"testing"
 
+	"github.com/brazilian-utils/go/areacode"
 	"github.com/brazilian-utils/go/phone"
 )
 
@@ -44,6 +46,24 @@ var isValidTests = []struct {
 	{"38942-4321", nil, false},
 	{"   ", nil, false},
 	{"abc", nil, false},
+
+	// A DDD in use, whatever the country code and the mask
+	{"20987654321", nil, false},
+	{"2330000000", nil, false},
+	{"+55 (11) 98765-4321", nil, true},
+	{"0055 11 98765-4321", nil, true},
+	{"11.98765/4321", nil, true},
+	{"11_987654321", nil, false},
+
+	// Mobile first digit 7, 8 or 9
+	{"11712345678", nil, true},
+	{"11612345678", nil, false},
+
+	{"0055 4004-1234", []string{"service"}, true},
+	{"112", []string{"service"}, true},
+	{"112", nil, false},
+	{"11994029275", []string{}, false},
+	{"11994029275", []string{"other"}, false},
 }
 
 func TestIsValid(t *testing.T) {
@@ -68,6 +88,8 @@ func TestIsValidLandline(t *testing.T) {
 		{"(11) 3000-0000", true},
 		{"1130000000", true},
 		{"+55 11 3000-0000", true},
+		{"2330000000", false},
+		{"1170000000", false},
 		{"11987654321", false},
 		{"113000000", false},
 		{"", false},
@@ -89,11 +111,31 @@ func TestIsValidMobile(t *testing.T) {
 		{"5511987654321", true},
 		{"1130000000", false},
 		{"1198765432", false},
+		{"11700123456", true},
+		{"11612345678", false},
+		{"20987654321", false},
 		{"", false},
 	}
 	for _, table := range mobileTests {
 		if res := phone.IsValidMobile(table.input); res != table.expected {
 			t.Errorf("Failing for %v \t Expected: %v | Received: %v", table.input, table.expected, res)
+		}
+	}
+}
+
+func TestIsValidMobileVersion2(t *testing.T) {
+	for input, expected := range map[string]bool{
+		"11712345678": true,
+		"11912345678": true,
+		"11701234567": true,
+		"11700123456": false,
+		"11612345678": false,
+	} {
+		if res := phone.IsValidMobile(input, phone.IsValidMobileOptions{Version: 2}); res != expected {
+			t.Errorf("Failing for %v \t Expected: %v | Received: %v", input, expected, res)
+		}
+		if res := phone.IsValid(input, phone.IsValidOptions{MobileVersion: 2}); res != expected {
+			t.Errorf("Failing for %v in IsValid \t Expected: %v | Received: %v", input, expected, res)
 		}
 	}
 }
@@ -106,6 +148,11 @@ func TestIsValidService(t *testing.T) {
 		{"08001234567", true},
 		{"0800 123 4567", true},
 		{"40041234", true},
+		{"+55 190", true},
+		{"+55 0800 123 4567", true},
+		{"0055 4004-1234", true},
+		{"0800.123.4567", true},
+		{"0800a1234567", false},
 		{"11987654321", false},
 		{"0800123456", false},
 		{"911", false},
@@ -119,9 +166,15 @@ func TestIsValidService(t *testing.T) {
 }
 
 var formatTests = []struct {
-	input    string
+	input    interface{}
 	expected string
 }{
+	{"98888", "98888"},
+	{"+5511988887777", "11988-8877"},
+	{988887777, "98888-7777"},
+	{-988887777, ""},
+	{1.5, ""},
+	{nil, ""},
 	{"988887777", "98888-7777"},
 	{"98888777", "98888-777"},
 	{"", ""},
@@ -132,6 +185,50 @@ func TestFormat(t *testing.T) {
 	for _, table := range formatTests {
 		if res := phone.Format(table.input); res != table.expected {
 			t.Errorf("Failing for %v \t Expected: %v | Received: %v", table.input, table.expected, res)
+		}
+	}
+}
+
+var formatMaskTests = []struct {
+	input      interface{}
+	mask       string
+	expected   string
+	obfuscated string
+}{
+	{"988887766", "sn", "98888-7766", "*****-**66"},
+	{"988887766", "unknown", "98888-7766", "*****-**66"},
+	{"119", "nanp", "(11) 9", "(11) *"},
+	{"1130001234", "nanp", "(11) 3000-1234", "(11) ****-**34"},
+	{"+55 11 98888-7766", "nanp", "(11) 98888-7766", "(11) *****-**66"},
+	{11988887766, "e164", "+5511988887766", "+5511*******66"},
+	{"1130001234", "e164", "+551130001234", "+5511******34"},
+	{"+55 11 9", "e164", "+55119", "+5511*"},
+	{"0800 123 4567", "e164", "0800 123 4567", "0800 *** **67"},
+	{"", "e164", "", ""},
+	{"1130001234", "international", "+55 11 3000-1234", "+55 11 ****-**34"},
+	{"5511988887766", "international", "+55 11 98888-7766", "+55 11 *****-**66"},
+	{"40041234", "international", "4004-1234", "4004-**34"},
+	{"+55", "international", "", ""},
+	{"0800123", "service", "0800 123", "0800 ***"},
+	{"40041", "service", "4004-1", "4004-*"},
+	{"190", "service", "190", "190"},
+	{"12345678", "service", "12345678", "********"},
+	{"5508001234567", "auto", "0800 123 4567", "0800 *** **67"},
+	{"+5511988887766", "auto", "+55 11 98888-7766", "+55 11 *****-**66"},
+	{"55988887766", "auto", "(55) 98888-7766", "(55) *****-**66"},
+	{"988887766", "auto", "98888-7766", "*****-**66"},
+	{"11988887766", "ddd", "(11)98888-7766", "(11)*****-**66"},
+	{"1130001234", "ddd", "(11)3000-1234", "(11)****-**34"},
+	{"988887766", "ddd", "", ""},
+}
+
+func TestFormatMask(t *testing.T) {
+	for _, table := range formatMaskTests {
+		if res := phone.Format(table.input, phone.FormatOptions{Mask: table.mask}); res != table.expected {
+			t.Errorf("Failing for %v %v \t Expected: %v | Received: %v", table.input, table.mask, table.expected, res)
+		}
+		if res := phone.Format(table.input, phone.FormatOptions{Mask: table.mask, Obfuscate: true}); res != table.obfuscated {
+			t.Errorf("Failing for %v %v obfuscated \t Expected: %v | Received: %v", table.input, table.mask, table.obfuscated, res)
 		}
 	}
 }
@@ -171,7 +268,7 @@ func TestRemoveInternationalDialingCode(t *testing.T) {
 }
 
 var parseTests = []struct {
-	input    string
+	input    interface{}
 	expected string
 }{
 	{"(11) 98888-7777", "11988887777"},
@@ -182,6 +279,14 @@ var parseTests = []struct {
 	{"55988887777", "55988887777"},
 	{"0800 123 4567", "08001234567"},
 	{"11988887777123", "11988887777"},
+	{"+55", ""},
+	{"+55 11 9", "119"},
+	{"0055 (11) 98888", "1198888"},
+	{"+55 55 9", "559"},
+	{11988887777, "11988887777"},
+	{-11988887777, ""},
+	{1.5, ""},
+	{nil, ""},
 	{"", ""},
 }
 
@@ -193,34 +298,40 @@ func TestParse(t *testing.T) {
 	}
 }
 
-func TestGenerateMobile(t *testing.T) {
-	generated := phone.Generate("mobile")
-	if !phone.IsValid(generated, phone.IsValidOptions{Kinds: []string{"mobile"}}) {
-		t.Errorf("Generated invalid mobile number: %v", generated)
+func TestGenerate(t *testing.T) {
+	for i := 0; i < 1000; i++ {
+		if res := phone.Generate("mobile"); !phone.IsValidMobile(res) || res[2] != '9' {
+			t.Errorf("Generated invalid mobile number: %v", res)
+		}
+		if res := phone.Generate("landline"); !phone.IsValidLandline(res) || res[2] == '6' {
+			t.Errorf("Generated invalid landline number: %v", res)
+		}
+		if res := phone.Generate("service"); !phone.IsValidService(res) {
+			t.Errorf("Generated invalid service number: %v", res)
+		}
+		if res := phone.Generate(); !phone.IsValid(res) {
+			t.Errorf("Generated invalid phone number: %v", res)
+		}
 	}
 }
 
-func TestGenerateLandline(t *testing.T) {
-	generated := phone.Generate("landline")
-	if !phone.IsValid(generated, phone.IsValidOptions{Kinds: []string{"landline"}}) {
-		t.Errorf("Generated invalid landline number: %v", generated)
-	}
-}
-
-func TestGenerateRandom(t *testing.T) {
-	generated := phone.Generate("")
-	if !phone.IsValid(generated) {
-		t.Errorf("Generated invalid phone number: %v", generated)
+// The DDDs accepted are the ones of the areacode package.
+func TestDDDsInUse(t *testing.T) {
+	for ddd := 10; ddd < 100; ddd++ {
+		expected := areacode.GetInfo(ddd) != nil
+		if res := phone.IsValidLandline(fmt.Sprintf("%d30000000", ddd)); res != expected {
+			t.Errorf("Failing for DDD %d \t Expected: %v | Received: %v", ddd, expected, res)
+		}
 	}
 }
 
 func TestIsValidServicePublicUtility(t *testing.T) {
-	for _, code := range []string{"102", "103", "116", "129", "174", "190", "195"} {
+	for _, code := range []string{"102", "103", "112", "116", "129", "174", "190", "195"} {
 		if !phone.IsValidService(code) {
 			t.Errorf("Expected %v to be a valid service number", code)
 		}
 	}
-	for _, code := range []string{"101", "107", "200", "911"} {
+	for _, code := range []string{"101", "107", "137", "140", "143", "144", "200", "911"} {
 		if phone.IsValidService(code) {
 			t.Errorf("Expected %v not to be a valid service number", code)
 		}

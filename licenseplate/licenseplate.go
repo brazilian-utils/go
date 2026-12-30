@@ -49,7 +49,7 @@ func IsValid(plate string, opts ...IsValidOptions) bool {
 // GetFormat returns the format of a license plate:
 // "LLLNNNN" for old format, "LLLNLNN" for Mercosul, or empty string if invalid.
 func GetFormat(plate string) string {
-	if !maskedRegex.MatchString(strings.TrimSpace(plate)) {
+	if !maskedRegex.MatchString(helpers.TrimSpace(plate)) {
 		return ""
 	}
 	parsed := Parse(plate)

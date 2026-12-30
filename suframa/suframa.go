@@ -21,7 +21,7 @@ var suframaRegex = regexp.MustCompile(`^\d{1,2}` + helpers.Separators + `\d{4}` 
 // sequence, locality and a modulus 11 check digit), with or without the
 // mask. The leading zero may be left out; the sector "00" does not exist.
 func IsValid(suframa string) bool {
-	trimmed := strings.TrimSpace(suframa)
+	trimmed := helpers.TrimSpace(suframa)
 	if !suframaRegex.MatchString(trimmed) {
 		return false
 	}

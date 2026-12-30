@@ -1,11 +1,8 @@
 package cep
 
 import (
-	"regexp"
 	"strconv"
-	"strings"
 
-	"github.com/brazilian-utils/go/helpers"
 	"github.com/brazilian-utils/go/state"
 )
 
@@ -52,23 +49,15 @@ var ranges = []cepRange{
 	{43, 90_000_000, 99_999_999}, // RS
 }
 
-var maskedCEPRegex = regexp.MustCompile(`^\d{2}` + helpers.Separators + `\d{3}` + helpers.Separators + `\d{3}$`)
-
 // GetState returns the state a CEP belongs to, by the ranges the Correios
-// assign to each state, without any network request. value may be a string,
-// with or without the mask, or a non-negative integer. Returns nil when it
-// is not a CEP or no state has it. A CEP inside a range is not necessarily
+// assign to each state, without any network request. value is read as
+// IsValid does. Returns nil when it is not a CEP or no state has it. A CEP inside a range is not necessarily
 // in use.
 func GetState(value interface{}) *state.State {
-	raw, ok := helpers.LookupString(value)
-	if !ok {
+	if !IsValid(value) {
 		return nil
 	}
-	trimmed := strings.TrimSpace(raw)
-	if !maskedCEPRegex.MatchString(trimmed) {
-		return nil
-	}
-	n, _ := strconv.Atoi(helpers.OnlyNumbers(trimmed))
+	n, _ := strconv.Atoi(Parse(value))
 	for _, r := range ranges {
 		if n >= r.start && n <= r.end {
 			return state.GetByIbgeCode(r.ibgeCode)

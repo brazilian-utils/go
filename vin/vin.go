@@ -4,6 +4,8 @@ package vin
 import (
 	"regexp"
 	"strings"
+
+	"github.com/brazilian-utils/go/helpers"
 )
 
 const vinSize = 17
@@ -31,7 +33,7 @@ type IsValidOptions struct {
 // ignored. A VIN whose characters are all the same is rejected. The check
 // digit is only verified with IsValidOptions.CheckDigit.
 func IsValid(value string, opts ...IsValidOptions) bool {
-	trimmed := strings.TrimSpace(value)
+	trimmed := helpers.TrimSpace(value)
 	if !vinRegex.MatchString(trimmed) {
 		return false
 	}

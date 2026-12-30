@@ -27,7 +27,7 @@ type IsValidOptions struct {
 // IsValid validates a GTIN-8, GTIN-12, GTIN-13 or GTIN-14: digits only,
 // not all zeros, with the GS1 modulus 10 check digit.
 func IsValid(value string, opts ...IsValidOptions) bool {
-	digits := strings.TrimSpace(value)
+	digits := helpers.TrimSpace(value)
 	if !helpers.IsDigits(digits) || strings.Trim(digits, "0") == "" {
 		return false
 	}
@@ -63,7 +63,7 @@ func GetInfo(value string) *Info {
 	if !IsValid(value) {
 		return nil
 	}
-	digits := strings.TrimSpace(value)
+	digits := helpers.TrimSpace(value)
 	normalized := helpers.PadLeft(digits, gtin14Size)
 
 	// The indicator digit of a GTIN-14 comes before the prefix; 5 more

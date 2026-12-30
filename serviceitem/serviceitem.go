@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"regexp"
 	"strconv"
-	"strings"
 
 	"github.com/brazilian-utils/go/helpers"
 )
@@ -53,7 +52,7 @@ var codeRegex = regexp.MustCompile(`^\d{1,2}` + helpers.Separators + `\d{2}$`)
 // leading zero ("1.01", "01.01", "0101", "101") or a non-negative integer.
 func normalize(value interface{}) (string, bool) {
 	raw, ok := helpers.LookupString(value)
-	if !ok || !codeRegex.MatchString(strings.TrimSpace(raw)) {
+	if !ok || !codeRegex.MatchString(helpers.TrimSpace(raw)) {
 		return "", false
 	}
 	return helpers.PadLeft(helpers.OnlyNumbers(raw), itemSize), true

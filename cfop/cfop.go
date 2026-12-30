@@ -7,7 +7,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"regexp"
-	"strings"
 
 	"github.com/brazilian-utils/go/helpers"
 )
@@ -47,7 +46,7 @@ var codeRegex = regexp.MustCompile(`^\d` + helpers.Separators + `\d{3}$`)
 // with 0.
 func normalize(value interface{}) (string, bool) {
 	raw, ok := helpers.LookupString(value)
-	if !ok || !codeRegex.MatchString(strings.TrimSpace(raw)) {
+	if !ok || !codeRegex.MatchString(helpers.TrimSpace(raw)) {
 		return "", false
 	}
 	return helpers.OnlyNumbers(raw), true

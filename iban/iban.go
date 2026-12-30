@@ -63,7 +63,7 @@ func Format(value string) string {
 // Accepts the compact form or groups of 4 split by whitespace, '.', '-' or
 // '/', in any case; a separator inside a group makes it invalid.
 func IsValid(value string) bool {
-	if !groupedRegex.MatchString(strings.TrimSpace(value)) {
+	if !groupedRegex.MatchString(helpers.TrimSpace(value)) {
 		return false
 	}
 	cleaned := helpers.OnlyAlphanumeric(value)

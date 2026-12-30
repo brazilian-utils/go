@@ -1,9 +1,9 @@
 package cep
 
 import (
-	"bytes"
 	"fmt"
 	"math/rand"
+	"regexp"
 	"strings"
 
 	"github.com/brazilian-utils/go/helpers"
@@ -12,42 +12,51 @@ import (
 // Every CEP has exactly 8 digits
 const cepSize = 8
 
-// Position where the hyphen is inserted during formatting
-var hyphenIndexes = []int{5}
+const pattern = "00000-000"
 
-// IsValid checks if a given CEP (Postal Code) is valid.
-// A valid CEP is a string containing exactly 8 digits.
-func IsValid(cep string) bool {
-	cleaned := helpers.OnlyNumbers(cep)
-	return len(cleaned) == cepSize && cleaned == cep
+var separatorsRegex = regexp.MustCompile(`[` + helpers.Whitespace + `.\-/]`)
+
+// IsValid checks if a given CEP (Postal Code) is valid. value may be a
+// string with 8 digits, ignoring whitespace, '.', '-' and '/' anywhere in it,
+// or a non-negative integer of 8 digits. It does not check whether the CEP
+// is in use.
+func IsValid(value interface{}) bool {
+	raw, ok := helpers.LookupString(value)
+	if !ok {
+		return false
+	}
+	digits := separatorsRegex.ReplaceAllString(raw, "")
+	return len(digits) == cepSize && helpers.IsDigits(digits)
 }
 
-// Format formats a CEP string into the standard "XXXXX-XXX" format.
-// Returns an empty string if the input is not a valid 8-digit CEP.
-func Format(cep string) string {
-	cleaned := helpers.OnlyNumbers(cep)
-	if len(cleaned) != cepSize {
-		return ""
-	}
-
-	buf := bytes.Buffer{}
-	for index, character := range cleaned {
-		if helpers.ContainsInt(hyphenIndexes, index) {
-			buf.WriteString("-")
-		}
-		buf.WriteString(fmt.Sprintf("%c", character))
-	}
-
-	return buf.String()
+// FormatOptions controls Format.
+type FormatOptions struct {
+	// Pad left-pads the value with zeros to 8 digits first.
+	Pad bool
 }
 
-// Generate generates a random 8-digit CEP string.
+// Format formats a CEP, a string or a non-negative integer, with the mask
+// "00000-000", as far as its digits go. Extra digits are ignored.
+func Format(value interface{}, opts ...FormatOptions) string {
+	return helpers.MaskDigits(value, pattern, len(opts) > 0 && opts[0].Pad)
+}
+
+// Generate generates a random 8-digit CEP string inside the ranges the
+// Correios assign to the states.
 func Generate() string {
-	buf := bytes.Buffer{}
-	for i := 0; i < cepSize; i++ {
-		buf.WriteString(fmt.Sprintf("%d", rand.Intn(10)))
+	total := 0
+	for _, r := range ranges {
+		total += r.end - r.start + 1
 	}
-	return buf.String()
+	offset := rand.Intn(total)
+	for _, r := range ranges {
+		size := r.end - r.start + 1
+		if offset < size {
+			return fmt.Sprintf("%08d", r.start+offset)
+		}
+		offset -= size
+	}
+	return ""
 }
 
 // RemoveSymbols removes the CEP formatting symbol ('-'), keeping
@@ -56,11 +65,8 @@ func RemoveSymbols(value string) string {
 	return strings.ReplaceAll(value, "-", "")
 }
 
-// Parse removes CEP formatting and keeps only digits, capped to 8 digits.
-func Parse(value string) string {
-	digits := helpers.OnlyNumbers(value)
-	if len(digits) > cepSize {
-		digits = digits[:cepSize]
-	}
-	return digits
+// Parse removes CEP formatting from a string or a non-negative integer and
+// keeps only digits, capped to 8 digits.
+func Parse(value interface{}) string {
+	return helpers.ParseDigits(value, cepSize)
 }

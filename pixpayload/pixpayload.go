@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/brazilian-utils/go/helpers"
 	"github.com/brazilian-utils/go/pixkey"
 	"github.com/brazilian-utils/go/text"
 )
@@ -67,7 +68,7 @@ func IsValid(value string) bool {
 // GetInfo parses a Pix BR Code payload into its fields; returns nil for
 // anything IsValid rejects.
 func GetInfo(value string) *Info {
-	fields := parsePayload(strings.TrimSpace(value))
+	fields := parsePayload(helpers.TrimSpace(value))
 	if fields == nil {
 		return nil
 	}
@@ -279,7 +280,7 @@ func formatAmount(amount float64) string {
 	return formatted
 }
 
-var spaceRegex = regexp.MustCompile(`[\s\v\p{Z}\x{FEFF}]+`)
+var spaceRegex = regexp.MustCompile(`[` + helpers.Whitespace + `]+`)
 
 // toASCII removes the accents and any other character that is not printable
 // ASCII, joins runs of spaces and cuts the text to max characters.
@@ -291,11 +292,11 @@ func toASCII(value string, max int) string {
 		}
 		return r
 	}, value)
-	value = strings.TrimSpace(spaceRegex.ReplaceAllString(value, " "))
+	value = helpers.TrimSpace(spaceRegex.ReplaceAllString(value, " "))
 	if len(value) > max {
 		value = value[:max]
 	}
-	return strings.TrimSpace(value)
+	return helpers.TrimSpace(value)
 }
 
 func checksum(payload string) string {

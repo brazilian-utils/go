@@ -46,7 +46,7 @@ func IsValid(digitableLine string) bool {
 // readDigits returns the digits of a value that has only digits and separators
 // between them.
 func readDigits(value string) (string, bool) {
-	value = strings.TrimSpace(value)
+	value = helpers.TrimSpace(value)
 	return helpers.OnlyNumbers(value), formatRegex.MatchString(value)
 }
 

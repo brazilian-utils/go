@@ -40,6 +40,10 @@ func TestConvertToWordsFeminine(t *testing.T) {
 		{2, "duas"},
 		{200, "duzentas"},
 		{201, "duzentas e uma"},
+		{1000000, "um milhão"},
+		{2000000, "dois milhões"},
+		{1000200, "um milhão e duzentas"},
+		{2002002, "dois milhões duas mil e duas"},
 	}
 	for _, table := range feminineTests {
 		if res := number.ConvertToWords(table.input, number.ConvertToWordsOptions{Feminine: true}); res != table.expected {

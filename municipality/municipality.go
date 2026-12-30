@@ -75,7 +75,7 @@ func List(stateCode ...string) []Municipality {
 		return result
 	}
 
-	code := strings.ToUpper(strings.TrimSpace(stateCode[0]))
+	code := strings.ToUpper(helpers.TrimSpace(stateCode[0]))
 	result := make([]Municipality, 0)
 	for _, m := range all {
 		if m.StateCode == code {

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math/rand"
 	"strings"
+
+	"github.com/brazilian-utils/go/helpers"
 )
 
 // State to federative union code mapping
@@ -45,7 +47,7 @@ var stateToFUCode = map[string]string{
 func Generate(federativeUnion ...string) string {
 	state := "ZZ"
 	if len(federativeUnion) > 0 {
-		state = strings.ToUpper(strings.TrimSpace(federativeUnion[0]))
+		state = strings.ToUpper(helpers.TrimSpace(federativeUnion[0]))
 	}
 
 	ufCode, exists := stateToFUCode[state]

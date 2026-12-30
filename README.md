@@ -179,14 +179,16 @@ import "github.com/brazilian-utils/go/cep"
 
 // Validar CEP
 cep.IsValid("01310100")  // true
-cep.IsValid("01310-100")  // false (deve conter apenas dígitos)
+cep.IsValid("01310-100")  // true (espaços, ".", "-" e "/" são ignorados)
+cep.IsValid(20040020)  // true (aceita números inteiros)
 
 // Formatar CEP
 cep.Format("01310100")  // "01310-100"
-cep.Format("0131010")  // "" (inválido, retorna vazio)
+cep.Format("0131010")  // "01310-10" (até onde há dígitos)
+cep.Format(1310100, cep.FormatOptions{Pad: true})  // "01310-100" (completa com zeros)
 
 // Gerar CEP aleatório
-cep.Generate()  // "12345678" (aleatório)
+cep.Generate()  // "12345678" (aleatório, dentro das faixas dos Correios)
 
 // Buscar endereço pelo CEP (usa a API ViaCEP)
 addr, err := cep.GetAddressFromCEP("01310100")
@@ -197,8 +199,16 @@ if err == nil {
     fmt.Println(addr.UF)          // "SP"
 }
 
+// Buscar o endereço em vários serviços ao mesmo tempo
+info, err := cep.GetAddressInfo("01310-100", cep.GetAddressInfoOptions{Timeout: 5 * time.Second})
+if errors.Is(err, cep.ErrNotFound) {
+    // não encontrado em nenhum serviço
+} else if err == nil {
+    fmt.Println(info.Street, info.City, info.State)  // "Avenida Paulista São Paulo SP"
+}
+
 // Buscar CEP pelo endereço
-ceps, err := cep.GetCEPFromAddress("SP", "São Paulo", "Paulista")
+ceps, err := cep.GetCEPFromAddress(cep.GetCEPFromAddressParams{UF: "SP", City: "São Paulo", Street: "Paulista"})
 if err == nil {
     for _, c := range ceps {
         fmt.Println(c.CEP, c.Logradouro)
@@ -240,7 +250,9 @@ phone.IsValidService("0800 123 4567")      // true (número de utilidade públic
 
 // Formatar números de telefone
 phone.Format("988887777")                          // "98888-7777" (somente o número, sem DDD)
-phone.Format("1130000000", phone.FormatOptions{Mask: "ddd"})  // "(11)3000-0000"
+phone.Format("1130000000", phone.FormatOptions{Mask: "nanp"})           // "(11) 3000-0000"
+phone.Format("11988887777", phone.FormatOptions{Mask: "international"})  // "+55 11 98888-7777"
+phone.Format("11988887777", phone.FormatOptions{Mask: "nanp", Obfuscate: true})  // "(11) *****-**77"
 
 // Remover símbolos
 phone.RemoveSymbols("(11) 99402-9275")  // "11994029275"
@@ -254,7 +266,8 @@ phone.Parse("+55 11 98888-7777")  // "11988887777"
 // Gerar telefone aleatório
 phone.Generate("mobile")    // celular aleatório
 phone.Generate("landline")  // fixo aleatório
-phone.Generate("")          // celular ou fixo aleatório
+phone.Generate("service")   // número de serviço aleatório
+phone.Generate()            // celular ou fixo aleatório
 ```
 
 ---
@@ -321,6 +334,7 @@ import "github.com/brazilian-utils/go/email"
 email.IsValid("user@example.com")  // true
 email.IsValid("invalid.email")     // false
 email.IsValid(".user@example.com") // false (começa com ponto)
+email.IsValid("us..er@example.com") // false (ponto repetido)
 ```
 
 ---
@@ -423,14 +437,17 @@ Converter datas brasileiras para texto em português.
 import "github.com/brazilian-utils/go/date"
 
 // Converter data para texto
-date.ConvertDateToText("25/12/2024")  // "Vinte e cinco de Dezembro de dois mil e vinte e quatro"
-date.ConvertDateToText("01/01/2000")  // "Primeiro de Janeiro de dois mil"
+date.ConvertDateToText("25/12/2024")  // "vinte e cinco de dezembro de dois mil e vinte e quatro"
+date.ConvertDateToText("01/01/2000")  // "primeiro de janeiro de dois mil"
+date.ConvertDateToText(time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC), date.ConvertDateToTextOptions{Style: "month", Weekday: true})
+// "segunda-feira, 1º de janeiro de 2024"
 
 // Verificar se uma data é feriado (nacional e, opcionalmente, estadual)
 date.IsHoliday(date.IsHolidayOptions{Date: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)})  // true
 
-// Listar os feriados nacionais de um ano
+// Listar os feriados de um ano, nacionais e, opcionalmente, de um estado
 date.GetHolidays(2024)
+date.GetHolidays(2024, "SP")
 
 // Verificar se é dia útil e somar/subtrair dias úteis
 date.IsBusinessDay(time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC))  // true (terça-feira)
@@ -1132,7 +1149,7 @@ Consulta aos 67 DDDs (códigos de área) brasileiros em uso, com o estado e a re
 import "github.com/brazilian-utils/go/areacode"
 
 // Consultar informações do DDD
-info := areacode.GetInfo("11")
+info := areacode.GetInfo("11")  // ou 11, "(11)", "DDD 11"
 fmt.Println(info.StateCode, info.RegionCode)  // "SP" "SE"
 
 // Listar os DDDs de um estado
@@ -1265,6 +1282,7 @@ import "github.com/brazilian-utils/go/text"
 // Capitalizar nome/endereço
 text.Capitalize("esponja de    aço 60G")  // "Esponja de Aço 60g"
 text.Capitalize("fulano de tal")          // "Fulano de Tal"
+text.Capitalize("santa bárbara d'oeste")  // "Santa Bárbara d'Oeste"
 
 // Remover acentos
 text.RemoveAccents("São Paulo")  // "Sao Paulo"
@@ -1472,14 +1490,16 @@ import "github.com/brazilian-utils/go/cep"
 
 // Validate CEP
 cep.IsValid("01310100")  // true
-cep.IsValid("01310-100")  // false (must be digits only)
+cep.IsValid("01310-100")  // true (whitespace, ".", "-" and "/" are ignored)
+cep.IsValid(20040020)  // true (integers are accepted)
 
 // Format CEP
 cep.Format("01310100")  // "01310-100"
-cep.Format("0131010")  // "" (invalid, returns empty)
+cep.Format("0131010")  // "01310-10" (as far as the digits go)
+cep.Format(1310100, cep.FormatOptions{Pad: true})  // "01310-100" (padded with zeros)
 
 // Generate random CEP
-cep.Generate()  // "12345678" (random)
+cep.Generate()  // "12345678" (random, inside the Correios ranges)
 
 // Fetch address from CEP (uses ViaCEP API)
 addr, err := cep.GetAddressFromCEP("01310100")
@@ -1490,8 +1510,16 @@ if err == nil {
     fmt.Println(addr.UF)          // "SP"
 }
 
+// Look the address up in several services at the same time
+info, err := cep.GetAddressInfo("01310-100", cep.GetAddressInfoOptions{Timeout: 5 * time.Second})
+if errors.Is(err, cep.ErrNotFound) {
+    // no service knows the CEP
+} else if err == nil {
+    fmt.Println(info.Street, info.City, info.State)  // "Avenida Paulista São Paulo SP"
+}
+
 // Search CEP from address
-ceps, err := cep.GetCEPFromAddress("SP", "São Paulo", "Paulista")
+ceps, err := cep.GetCEPFromAddress(cep.GetCEPFromAddressParams{UF: "SP", City: "São Paulo", Street: "Paulista"})
 if err == nil {
     for _, c := range ceps {
         fmt.Println(c.CEP, c.Logradouro)
@@ -1533,7 +1561,9 @@ phone.IsValidService("0800 123 4567")      // true (toll-free/public utility num
 
 // Format phone numbers
 phone.Format("988887777")                                      // "98888-7777" (subscriber number only)
-phone.Format("1130000000", phone.FormatOptions{Mask: "ddd"})    // "(11)3000-0000"
+phone.Format("1130000000", phone.FormatOptions{Mask: "nanp"})           // "(11) 3000-0000"
+phone.Format("11988887777", phone.FormatOptions{Mask: "international"})  // "+55 11 98888-7777"
+phone.Format("11988887777", phone.FormatOptions{Mask: "nanp", Obfuscate: true})  // "(11) *****-**77"
 
 // Remove symbols
 phone.RemoveSymbols("(11) 99402-9275")  // "11994029275"
@@ -1547,7 +1577,8 @@ phone.Parse("+55 11 98888-7777")  // "11988887777"
 // Generate random phone
 phone.Generate("mobile")    // random mobile
 phone.Generate("landline")  // random landline
-phone.Generate("")          // random mobile or landline
+phone.Generate("service")   // random service number
+phone.Generate()            // random mobile or landline
 ```
 
 ---
@@ -1614,6 +1645,7 @@ import "github.com/brazilian-utils/go/email"
 email.IsValid("user@example.com")  // true
 email.IsValid("invalid.email")     // false
 email.IsValid(".user@example.com") // false (starts with dot)
+email.IsValid("us..er@example.com") // false (repeated dot)
 ```
 
 ---
@@ -1716,14 +1748,17 @@ Convert Brazilian dates to Portuguese text.
 import "github.com/brazilian-utils/go/date"
 
 // Convert date to text
-date.ConvertDateToText("25/12/2024")  // "Vinte e cinco de Dezembro de dois mil e vinte e quatro"
-date.ConvertDateToText("01/01/2000")  // "Primeiro de Janeiro de dois mil"
+date.ConvertDateToText("25/12/2024")  // "vinte e cinco de dezembro de dois mil e vinte e quatro"
+date.ConvertDateToText("01/01/2000")  // "primeiro de janeiro de dois mil"
+date.ConvertDateToText(time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC), date.ConvertDateToTextOptions{Style: "month", Weekday: true})
+// "segunda-feira, 1º de janeiro de 2024"
 
 // Check whether a date is a holiday (national and, optionally, a state's)
 date.IsHoliday(date.IsHolidayOptions{Date: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)})  // true
 
-// List the national holidays of a year
+// List the holidays of a year, national and, optionally, a state's
 date.GetHolidays(2024)
+date.GetHolidays(2024, "SP")
 
 // Check whether it's a business day, and add/subtract business days
 date.IsBusinessDay(time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC))  // true (Tuesday)
@@ -2425,7 +2460,7 @@ Lookups over the 67 Brazilian DDDs (area codes) in use, with the matching state 
 import "github.com/brazilian-utils/go/areacode"
 
 // Look up a DDD's info
-info := areacode.GetInfo("11")
+info := areacode.GetInfo("11")  // or 11, "(11)", "DDD 11"
 fmt.Println(info.StateCode, info.RegionCode)  // "SP" "SE"
 
 // List the DDDs of a state
@@ -2558,6 +2593,7 @@ import "github.com/brazilian-utils/go/text"
 // Capitalize a name/address
 text.Capitalize("esponja de    aço 60G")  // "Esponja de Aço 60g"
 text.Capitalize("fulano de tal")          // "Fulano de Tal"
+text.Capitalize("santa bárbara d'oeste")  // "Santa Bárbara d'Oeste"
 
 // Remove accents
 text.RemoveAccents("São Paulo")  // "Sao Paulo"
