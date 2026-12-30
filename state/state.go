@@ -45,7 +45,7 @@ var (
 	byNameKey  map[string]State
 )
 
-var spaceRegex = regexp.MustCompile(`\s+`)
+var spaceRegex = regexp.MustCompile(`[` + helpers.Whitespace + `]+`)
 
 func normalizeName(name string) string {
 	name = helpers.TrimSpace(name)

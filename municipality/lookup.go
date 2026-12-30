@@ -1,6 +1,7 @@
 package municipality
 
 import (
+	"regexp"
 	"strings"
 	"sync"
 
@@ -25,11 +26,13 @@ var codeByName = sync.OnceValue(func() map[nameKey]string {
 	return index
 })
 
+var spaceRegex = regexp.MustCompile(`[` + helpers.Whitespace + `]+`)
+
 // normalizeName drops accents, case and repeated whitespace.
 func normalizeName(name string) string {
 	name = strings.ToUpper(text.RemoveAccents(name))
 	name = strings.ReplaceAll(name, "ß", "SS")
-	return strings.Join(strings.Fields(name), " ")
+	return spaceRegex.ReplaceAllString(helpers.TrimSpace(name), " ")
 }
 
 // GetCodeByNameParams carries the name and the state of the municipality

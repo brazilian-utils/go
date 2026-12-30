@@ -106,3 +106,10 @@ func TestGetInfoForms(t *testing.T) {
 		}
 	}
 }
+
+func TestGetInfoReturnsACopy(t *testing.T) {
+	areacode.GetInfo(61).StateCodes[0] = "XX"
+	if codes := areacode.GetInfo(61).StateCodes; codes[0] == "XX" {
+		t.Errorf("a caller changed the table \t Received: %v", codes)
+	}
+}

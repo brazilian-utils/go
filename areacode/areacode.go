@@ -69,8 +69,8 @@ func GetInfo(areaCode interface{}) *Info {
 	if !ok {
 		return nil
 	}
-	copied := info
-	return &copied
+	info.StateCodes = append([]string{}, info.StateCodes...)
+	return &info
 }
 
 // ListByState returns every DDD (area code) that serves a state, sorted
