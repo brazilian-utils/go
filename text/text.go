@@ -221,7 +221,7 @@ func Capitalize(value string, opts ...CapitalizeOptions) string {
 			beforeApostrophe && lower == "d", // "d'Oeste"
 			!firstWord && joined && prepositions[lower]:
 			output = append(output, lower)
-		case designations[upper] && isDesignationPosition(tokens, i, next, joined, designations),
+		case designations[upper] && isDesignationPosition(tokens, i, output, next, joined, designations),
 			brazilianUFs[upper] && isStatePosition(output, next):
 			output = append(output, upper)
 		default:
@@ -234,14 +234,17 @@ func Capitalize(value string, opts ...CapitalizeOptions) string {
 }
 
 // isDesignationPosition tells whether the designation at index is upper
-// case there, given what lookAhead returned.
-func isDesignationPosition(tokens []token, index int, next string, joined bool, designations map[string]bool) bool {
+// case there, given what is already written and what lookAhead returned.
+func isDesignationPosition(tokens []token, index int, output []string, next string, joined bool, designations map[string]bool) bool {
 	if strings.ToUpper(tokens[index].text) != trailingDesignation {
 		return true
 	}
-	// "diga-me": the pronoun.
+	// "diga-me": the pronoun, unless it follows a designation ("ltda-me").
 	if index > 0 && tokens[index-1].isOneOf("-"+apostrophes) {
-		return false
+		written := output[:len(output)-1]
+		if len(written) == 0 || !companyDesignations[strings.ToUpper(written[len(written)-1])] {
+			return false
+		}
 	}
 	next = strings.ToUpper(next)
 	return next == "" || joined && companyDesignations[next] && designations[next]

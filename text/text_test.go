@@ -39,6 +39,12 @@ var capitalizeTests = []struct {
 	{"fulano me s/a", "Fulano ME S/A"},
 	{"não me toque", "Não Me Toque"},
 	{"diga-me", "Diga-Me"},
+	{"fulano ltda-me", "Fulano LTDA-ME"},
+	{"fulano comércio ltda-me", "Fulano Comércio LTDA-ME"},
+	{"fulano s/a-me", "Fulano S/A-ME"},
+	{"fulano ltda-me epp", "Fulano LTDA-ME EPP"},
+	{"fulano ltda-me centro", "Fulano LTDA-Me Centro"},
+	{"-me", "-Me"},
 
 	// Roman numerals
 	{"rua xv de novembro", "Rua XV de Novembro"},
@@ -85,6 +91,7 @@ var capitalizeOptionsTests = []struct {
 	{"meu cpf ltda", text.CapitalizeOptions{Designations: map[string]bool{"Cpf": true}}, "Meu CPF Ltda"},
 	{"rua a/b norte", text.CapitalizeOptions{Designations: map[string]bool{"a/b": true}}, "Rua A/B Norte"},
 	{"fulano me epp", text.CapitalizeOptions{Designations: map[string]bool{"ME": true}}, "Fulano Me Epp"},
+	{"fulano ltda-me", text.CapitalizeOptions{Designations: map[string]bool{"ME": true}}, "Fulano Ltda-ME"},
 	{"meu cpf", text.CapitalizeOptions{Designations: map[string]bool{}}, "Meu Cpf"},
 	{"casa de pão COM queijo", text.CapitalizeOptions{Prepositions: map[string]bool{"Com": true}}, "Casa De Pão com Queijo"},
 	{"casa de pão", text.CapitalizeOptions{Prepositions: map[string]bool{"de": false}}, "Casa De Pão"},

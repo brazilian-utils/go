@@ -132,7 +132,8 @@ func Parse(value string, opts ...ParseCurrencyOptions) float64 {
 
 // parseDecimal reads a decimal number in the Brazilian or in the American
 // notation. A number without separators counts minor units (cents when
-// minorUnits is 2).
+// minorUnits is 2). Punctuation after the last digit, as the end of a
+// sentence, is not a decimal separator.
 func parseDecimal(value string, minorUnits, maxFractionDigits int) float64 {
 	var number strings.Builder
 	negative := false
@@ -145,7 +146,8 @@ func parseDecimal(value string, minorUnits, maxFractionDigits int) float64 {
 		}
 	}
 
-	digits := number.String()
+	digits := strings.TrimRight(number.String(), ".,")
+	hasSeparator := strings.ContainsAny(number.String(), ".,")
 	fraction := ""
 	separator := strings.LastIndexAny(digits, ".,")
 	if separator >= 0 && len(digits)-separator-1 <= maxFractionDigits {
@@ -158,7 +160,7 @@ func parseDecimal(value string, minorUnits, maxFractionDigits int) float64 {
 
 	// Out of range gives +Inf, the only possible error.
 	result, _ := strconv.ParseFloat(digits+"."+fraction, 64)
-	if separator < 0 {
+	if !hasSeparator {
 		result /= math.Pow10(minorUnits)
 	}
 	if negative && result != 0 {
