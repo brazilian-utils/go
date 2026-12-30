@@ -386,9 +386,9 @@ Utilitários para placas de veículos brasileiros (formato antigo e Mercosul).
 import "github.com/brazilian-utils/go/licenseplate"
 
 // Validar placas
-licenseplate.IsValid("ABC1234", "old_format")  // true
-licenseplate.IsValid("ABC1D34", "mercosul")    // true
-licenseplate.IsValid("ABC1D34", "")            // true (qualquer formato)
+licenseplate.IsValid("ABC-1234")  // true (qualquer formato)
+licenseplate.IsValid("ABC1D34", licenseplate.IsValidOptions{Format: "LLLNLNN"})  // true
+licenseplate.IsValid("ABC1D34", licenseplate.IsValidOptions{Format: "LLLNNNN"})  // false
 
 // Obter formato
 licenseplate.GetFormat("ABC1234")  // "LLLNNNN"
@@ -397,9 +397,10 @@ licenseplate.GetFormat("ABC1D34")  // "LLLNLNN"
 // Formatar placa
 licenseplate.Format("ABC1234")  // "ABC-1234" (formato antigo com traço)
 licenseplate.Format("abc1d34")  // "ABC1D34" (Mercosul maiúsculo)
+licenseplate.Format("abc1")     // "ABC-1" (valor parcial)
 
 // Converter formato antigo para Mercosul
-licenseplate.ConvertToMercosul("ABC1234")  // "ABC1B34"
+licenseplate.ConvertToMercosul("ABC1234")  // "ABC1C34"
 
 // Remover símbolos de formatação
 licenseplate.RemoveSymbols("WDG1S21")  // "WDG1S21"
@@ -409,7 +410,7 @@ licenseplate.Parse("abc-1234")  // "ABC1234"
 
 // Gerar placa aleatória
 licenseplate.Generate("LLLNNNN")  // "ABC1234" (formato antigo)
-licenseplate.Generate("LLLNLNN")  // "ABC1D34" (Mercosul)
+licenseplate.Generate("LLLNLNN")  // "ABC1K34" (Mercosul)
 ```
 
 ---
@@ -484,10 +485,10 @@ Utilitários para números de processos judiciais brasileiros.
 import "github.com/brazilian-utils/go/legalprocess"
 
 // Validar processo judicial (20 dígitos)
-legalprocess.IsValid("12345670820231234567")  // true/false
+legalprocess.IsValid("0002080-25.2012.5.15.0049")  // true
 
 // Formatar processo judicial
-legalprocess.Format("12345670820231234567")  // "1234567-08.2023.1.23.4567"
+legalprocess.Format("00020802520125150049")  // "0002080-25.2012.5.15.0049"
 
 // Gerar processo judicial aleatório
 legalprocess.Generate(legalprocess.GenerateOptions{Court: 1})  // aleatório, ano atual, órgão 1
@@ -1199,7 +1200,7 @@ state.ListByRegion("S")  // Paraná, Rio Grande do Sul, Santa Catarina
 
 ### VIN
 
-Validação estrutural do VIN (Vehicle Identification Number / chassi) de um veículo: 17 caracteres, sem I/O/Q, e dígito verificador.
+Validação estrutural do VIN (Vehicle Identification Number / chassi) de um veículo: 17 caracteres, sem I/O/Q. O dígito verificador, regra norte-americana, só é conferido com `CheckDigit`.
 
 ```go
 import "github.com/brazilian-utils/go/vin"
@@ -1207,6 +1208,8 @@ import "github.com/brazilian-utils/go/vin"
 // Validar VIN
 vin.IsValid("1HGCM82633A004352")  // true
 vin.IsValid("1HGCM8263IA004352")  // false (contém "I", letra não permitida)
+vin.IsValid("9BWZZZ377VT004251")  // true (chassi brasileiro sem dígito verificador)
+vin.IsValid("9BWZZZ377VT004251", vin.IsValidOptions{CheckDigit: true})  // false
 ```
 
 ---
@@ -1676,9 +1679,9 @@ Utilities for Brazilian vehicle license plates (old format and Mercosul).
 import "github.com/brazilian-utils/go/licenseplate"
 
 // Validate license plates
-licenseplate.IsValid("ABC1234", "old_format")  // true
-licenseplate.IsValid("ABC1D34", "mercosul")    // true
-licenseplate.IsValid("ABC1D34", "")            // true (any format)
+licenseplate.IsValid("ABC-1234")  // true (any format)
+licenseplate.IsValid("ABC1D34", licenseplate.IsValidOptions{Format: "LLLNLNN"})  // true
+licenseplate.IsValid("ABC1D34", licenseplate.IsValidOptions{Format: "LLLNNNN"})  // false
 
 // Get format
 licenseplate.GetFormat("ABC1234")  // "LLLNNNN"
@@ -1687,9 +1690,10 @@ licenseplate.GetFormat("ABC1D34")  // "LLLNLNN"
 // Format license plate
 licenseplate.Format("ABC1234")  // "ABC-1234" (old format with dash)
 licenseplate.Format("abc1d34")  // "ABC1D34" (Mercosul uppercase)
+licenseplate.Format("abc1")     // "ABC-1" (partial value)
 
 // Convert old format to Mercosul
-licenseplate.ConvertToMercosul("ABC1234")  // "ABC1B34"
+licenseplate.ConvertToMercosul("ABC1234")  // "ABC1C34"
 
 // Remove formatting symbols
 licenseplate.RemoveSymbols("WDG1S21")  // "WDG1S21"
@@ -1699,7 +1703,7 @@ licenseplate.Parse("abc-1234")  // "ABC1234"
 
 // Generate random license plate
 licenseplate.Generate("LLLNNNN")  // "ABC1234" (old format)
-licenseplate.Generate("LLLNLNN")  // "ABC1D34" (Mercosul)
+licenseplate.Generate("LLLNLNN")  // "ABC1K34" (Mercosul)
 ```
 
 ---
@@ -1774,10 +1778,10 @@ Brazilian legal process number utilities.
 import "github.com/brazilian-utils/go/legalprocess"
 
 // Validate legal process (20 digits)
-legalprocess.IsValid("12345670820231234567")  // true/false
+legalprocess.IsValid("0002080-25.2012.5.15.0049")  // true
 
 // Format legal process
-legalprocess.Format("12345670820231234567")  // "1234567-08.2023.1.23.4567"
+legalprocess.Format("00020802520125150049")  // "0002080-25.2012.5.15.0049"
 
 // Generate random legal process
 legalprocess.Generate(legalprocess.GenerateOptions{Court: 1})  // random, current year, segment 1
@@ -2489,7 +2493,7 @@ state.ListByRegion("S")  // Paraná, Rio Grande do Sul, Santa Catarina
 
 ### VIN
 
-Structural validation of a vehicle's VIN (Vehicle Identification Number / chassi): 17 characters, no I/O/Q, and a check digit.
+Structural validation of a vehicle's VIN (Vehicle Identification Number / chassi): 17 characters, no I/O/Q. The check digit, a North American rule, is only verified with `CheckDigit`.
 
 ```go
 import "github.com/brazilian-utils/go/vin"
@@ -2497,6 +2501,8 @@ import "github.com/brazilian-utils/go/vin"
 // Validate a VIN
 vin.IsValid("1HGCM82633A004352")  // true
 vin.IsValid("1HGCM8263IA004352")  // false (contains "I", a disallowed letter)
+vin.IsValid("9BWZZZ377VT004251")  // true (Brazilian VIN without a check digit)
+vin.IsValid("9BWZZZ377VT004251", vin.IsValidOptions{CheckDigit: true})  // false
 ```
 
 ---

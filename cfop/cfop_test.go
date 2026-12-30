@@ -35,6 +35,17 @@ var isValidTests = []struct {
 	{"5102", true},
 	{"5.102", true},
 	{"7504", true},
+	{" 5102 ", true},
+	{"5..102", true},
+	{"5 - 102", true},
+	{5102, true},
+	{int32(5102), true},
+	{"51.02", false},
+	{"5102.", false},
+	{"05102", false},
+	{-5102, false},
+	{5102.5, false},
+	{nil, false},
 	{"0000", false},
 	{"1100", false},
 	{"510", false},
@@ -51,7 +62,7 @@ func TestIsValid(t *testing.T) {
 }
 
 var parseTests = []struct {
-	input    string
+	input    interface{}
 	expected string
 }{
 	{"5.102", "5102"},
@@ -59,12 +70,35 @@ var parseTests = []struct {
 	{"5?ABC.102abc", "5102"},
 	{"", ""},
 	{"5102999", "5102"},
+	{5102, "5102"},
+	{-1, ""},
+	{1.5, ""},
+	{int64(9007199254740992), ""},
+	{nil, ""},
 }
 
 func TestParse(t *testing.T) {
 	for _, table := range parseTests {
 		if res := cfop.Parse(table.input); res != table.expected {
 			t.Errorf("Failing for %v \t Expected: %v | Received: %v", table.input, table.expected, res)
+		}
+	}
+}
+
+var getDescriptionTests = []struct {
+	input    interface{}
+	expected string
+}{
+	{"5605", "Transferência de saldo devedor de ICMS de outro estabelecimento da mesma empresa"},
+	{"5..659", "Transferência de combustíveis ou lubrificantes adquiridos ou recebidos de terceiro"},
+	{6659, "Transferência de combustíveis ou lubrificantes adquiridos ou recebidos de terceiro"},
+	{"6.112", "Venda de mercadoria adquirida ou recebida de Terceiros remetida anteriormente em consignação industrial"},
+}
+
+func TestGetDescription(t *testing.T) {
+	for _, table := range getDescriptionTests {
+		if c := cfop.Get(table.input); c == nil || c.Description != table.expected {
+			t.Errorf("Failing for %v \t Expected: %v | Received: %+v", table.input, table.expected, c)
 		}
 	}
 }

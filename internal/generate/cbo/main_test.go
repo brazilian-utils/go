@@ -3,15 +3,17 @@ package main
 import (
 	"reflect"
 	"testing"
+
+	"github.com/brazilian-utils/go/internal/generate"
 )
 
 func TestParse(t *testing.T) {
-	data, err := parse([]byte("CODIGO;TITULO\r\n010105;Oficial general da aeron\xe1utica\r\n\r\n"))
-	expected := []entry{{"010105", "Oficial general da aeronáutica"}}
+	data, err := parse([]byte("CODIGO;TITULO\r\n010110;b\r\n010105;Oficial general da aeron\xe1utica\r\n\r\n"))
+	expected := []entry{{"010105", "Oficial general da aeronáutica"}, {"010110", "b"}}
 	if err != nil || !reflect.DeepEqual(data, expected) {
 		t.Errorf("Expected: %q | Received: %q, %v", expected, data, err)
 	}
-	for _, csv := range []string{"", "<html>", "CODIGO;TITULO\n10105;a\n", "CODIGO;TITULO\n010105;\n", "CODIGO;TITULO\n010105\n"} {
+	for _, csv := range []string{"", "<html>", "CODIGO;TITULO\n10105;a\n", "CODIGO;TITULO\n010105;\n", "CODIGO;TITULO\n010105\n", "CODIGO;TITULO\n010105;a\n010105;b\n"} {
 		if data, err := parse([]byte(csv)); err == nil {
 			t.Errorf("Failing for %q \t Expected an error | Received: %q", csv, data)
 		}
@@ -21,14 +23,17 @@ func TestParse(t *testing.T) {
 	}
 }
 
-func TestMerge(t *testing.T) {
-	current := []entry{{"000002", "b"}, {"000003", "c"}, {"000004", "d"}}
-	data, dropped, reworded := merge(current, []entry{{"000001", "a"}, {"000003", "C"}, {"000004", "d"}})
-	expected := []entry{{"000001", "a"}, {"000002", "b"}, {"000003", "c"}, {"000004", "d"}}
-	if !reflect.DeepEqual(data, expected) || dropped != 1 || reworded != 1 {
-		t.Errorf("Expected: %q, 1, 1 | Received: %q, %d, %d", expected, data, dropped, reworded)
+// TestDataFile checks that data.json is what the CSV of the repository gives.
+func TestDataFile(t *testing.T) {
+	official, err := parse(occupations)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if again, _, _ := merge(data, data); !reflect.DeepEqual(again, data) {
-		t.Errorf("Expected: %q | Received: %q", data, again)
+	var table file
+	if err := generate.Load("../../../cbo/data.json", &table); err != nil {
+		t.Fatal(err)
+	}
+	if table.Count != len(official) || !reflect.DeepEqual(table.Data, official) {
+		t.Errorf("cbo/data.json is not the table of the CSV; run go generate ./cbo")
 	}
 }

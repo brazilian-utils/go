@@ -6,9 +6,7 @@ package cnae
 import (
 	_ "embed"
 	"encoding/json"
-	"fmt"
 	"regexp"
-	"strings"
 
 	"github.com/brazilian-utils/go/helpers"
 )
@@ -41,30 +39,17 @@ func init() {
 	}
 }
 
-var maskedRegex = regexp.MustCompile(`^\d{4}-\d/\d{2}$`)
-var bareDigitsRegex = regexp.MustCompile(`^\d{1,7}$`)
+var codeRegex = regexp.MustCompile(`^\d{4}` + helpers.Separators + `\d` + helpers.Separators + `\d{2}$`)
 
-// normalize accepts a masked "NNNN-N/NN" value (read as written) or bare
-// digits (a string or a number, left-padded to 7); any other value is
-// rejected.
+// normalize accepts the 7 digits, the "NNNN-N/NN" mask (any separators
+// between the groups) or a non-negative integer; bare digits are
+// left-padded to 7, a masked value is read as written.
 func normalize(value interface{}) (string, bool) {
-	switch v := value.(type) {
-	case int:
-		return fmt.Sprintf("%07d", v), v >= 0
-	case int64:
-		return fmt.Sprintf("%07d", v), v >= 0
-	case string:
-		trimmed := strings.TrimSpace(v)
-		if maskedRegex.MatchString(trimmed) {
-			return helpers.OnlyNumbers(trimmed), true
-		}
-		if bareDigitsRegex.MatchString(trimmed) {
-			return fmt.Sprintf("%07s", trimmed), true
-		}
-		return "", false
-	default:
+	code, ok := helpers.PadLookupCode(value, cnaeSize)
+	if !ok || !codeRegex.MatchString(code) {
 		return "", false
 	}
+	return helpers.OnlyNumbers(code), true
 }
 
 // IsValid checks whether a CNAE subclass code exists in the current
@@ -105,57 +90,11 @@ type FormatOptions struct {
 // the structure changes (use IsValid to check the code). Masks as far as
 // the digits go. Returns an empty string when there is no digit at all.
 func Format(value interface{}, opts ...FormatOptions) string {
-	var raw string
-	switch v := value.(type) {
-	case string:
-		raw = v
-	case int:
-		raw = fmt.Sprintf("%d", v)
-	case int64:
-		raw = fmt.Sprintf("%d", v)
-	default:
-		return ""
-	}
-
-	digits := helpers.OnlyNumbers(raw)
-	if len(opts) > 0 && opts[0].Pad && digits != "" && len(digits) < cnaeSize {
-		digits = strings.Repeat("0", cnaeSize-len(digits)) + digits
-	}
-	if len(digits) > cnaeSize {
-		digits = digits[:cnaeSize]
-	}
-	if digits == "" {
-		return ""
-	}
-
-	seps := map[int]string{4: "-", 5: "/"}
-	var b strings.Builder
-	for i, c := range digits {
-		if s, ok := seps[i]; ok {
-			b.WriteString(s)
-		}
-		b.WriteRune(c)
-	}
-	return b.String()
+	return helpers.MaskDigits(value, "0000-0/00", len(opts) > 0 && opts[0].Pad)
 }
 
 // Parse removes CNAE formatting and keeps only digits, capped to 7
 // digits. Nothing is left-padded.
 func Parse(value interface{}) string {
-	var raw string
-	switch v := value.(type) {
-	case string:
-		raw = v
-	case int:
-		raw = fmt.Sprintf("%d", v)
-	case int64:
-		raw = fmt.Sprintf("%d", v)
-	default:
-		return ""
-	}
-	digits := helpers.OnlyNumbers(raw)
-	if len(digits) > cnaeSize {
-		digits = digits[:cnaeSize]
-	}
-	return digits
+	return helpers.ParseDigits(value, cnaeSize)
 }

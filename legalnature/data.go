@@ -27,16 +27,25 @@ type LegalNature struct {
 	CurrentCode *string  `json:"currentCode,omitempty"`
 }
 
+// clone copies CurrentCode as well, so that the caller cannot change the table.
+func (ln LegalNature) clone() LegalNature {
+	if ln.CurrentCode != nil {
+		code := *ln.CurrentCode
+		ln.CurrentCode = &code
+	}
+	return ln
+}
+
 type sourceFile struct {
 	Data    []LegalNature `json:"data"`
 	Retired []LegalNature `json:"retired"`
 }
 
 var (
-	inForce      []LegalNature
-	retired      []LegalNature
-	byCode       map[string]LegalNature
-	inForceByCode map[string]LegalNature
+	// all has the codes in force and the retired ones, sorted by code.
+	all     []LegalNature
+	inForce []LegalNature
+	byCode  map[string]LegalNature
 )
 
 func init() {
@@ -46,17 +55,11 @@ func init() {
 	}
 
 	inForce = src.Data
-	retired = src.Retired
+	all = append(append([]LegalNature{}, src.Data...), src.Retired...)
+	sort.Slice(all, func(i, j int) bool { return all[i].Code < all[j].Code })
 
-	byCode = make(map[string]LegalNature, len(inForce)+len(retired))
-	inForceByCode = make(map[string]LegalNature, len(inForce))
-	for _, ln := range inForce {
-		byCode[ln.Code] = ln
-		inForceByCode[ln.Code] = ln
-	}
-	for _, ln := range retired {
+	byCode = make(map[string]LegalNature, len(all))
+	for _, ln := range all {
 		byCode[ln.Code] = ln
 	}
-
-	sort.Slice(inForce, func(i, j int) bool { return inForce[i].Code < inForce[j].Code })
 }

@@ -6,14 +6,16 @@ package cfop
 import (
 	_ "embed"
 	"encoding/json"
-	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/brazilian-utils/go/helpers"
 )
 
 //go:embed data.json
 var rawData []byte
+
+const cfopSize = 4
 
 // Cfop is one entry of the official CFOP table.
 type Cfop struct {
@@ -38,30 +40,17 @@ func init() {
 	}
 }
 
-var maskRegex = regexp.MustCompile(`^(\d)[\s.\-/]?(\d{3})$`)
+var codeRegex = regexp.MustCompile(`^\d` + helpers.Separators + `\d{3}$`)
 
-// normalize accepts the bare 4 digits, the N.NNN form with a single
-// separator, or a non-negative integer, and returns the bare code.
+// normalize accepts the 4 digits, the "N.NNN" mask (any separators between
+// the groups) or a non-negative integer. Nothing is padded: no code starts
+// with 0.
 func normalize(value interface{}) (string, bool) {
-	var raw string
-	switch v := value.(type) {
-	case string:
-		raw = v
-	case int:
-		raw = fmt.Sprintf("%d", v)
-	case int64:
-		raw = fmt.Sprintf("%d", v)
-	default:
+	raw, ok := helpers.LookupString(value)
+	if !ok || !codeRegex.MatchString(strings.TrimSpace(raw)) {
 		return "", false
 	}
-
-	if len(raw) == 4 && helpers.OnlyNumbers(raw) == raw {
-		return raw, true
-	}
-	if m := maskRegex.FindStringSubmatch(raw); m != nil {
-		return m[1] + m[2], true
-	}
-	return "", false
+	return helpers.OnlyNumbers(raw), true
 }
 
 // IsValid checks whether a CFOP code exists in the official table. Group
@@ -103,22 +92,7 @@ func Format(value interface{}, opts ...FormatOptions) string {
 }
 
 // Parse removes CFOP formatting and keeps only digits, capped to 4
-// digits. Nothing is padded.
+// digits. Nothing is left-padded.
 func Parse(value interface{}) string {
-	var raw string
-	switch v := value.(type) {
-	case string:
-		raw = v
-	case int:
-		raw = fmt.Sprintf("%d", v)
-	case int64:
-		raw = fmt.Sprintf("%d", v)
-	default:
-		return ""
-	}
-	digits := helpers.OnlyNumbers(raw)
-	if len(digits) > 4 {
-		digits = digits[:4]
-	}
-	return digits
+	return helpers.ParseDigits(value, cfopSize)
 }
