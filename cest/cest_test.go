@@ -127,6 +127,7 @@ var getTests = []struct {
 	{500100, &cest.Cest{Code: "0500100", Description: "Cimento", Segment: "Cimentos"}},
 	{"500100", &cest.Cest{Code: "0500100", Description: "Cimento", Segment: "Cimentos"}},
 	{2899900, &cest.Cest{Code: "2899900", Description: "Outros produtos comercializados pelo sistema de marketing direto porta-a-porta a consumidor final não relacionados em outros itens deste anexo", Segment: "Venda de mercadorias pelo sistema porta a porta"}},
+	{"21.046.01", &cest.Cest{Code: "2104601", Description: "Fogões de cozinha, exceto os portáteis", Segment: "Produtos eletrônicos, eletroeletrônicos e eletrodomésticos"}},
 	{"5.001.00", nil},
 	{" 05.001.00 ", &cest.Cest{Code: "0500100", Description: "Cimento", Segment: "Cimentos"}},
 	{"\t05 001-00\n", &cest.Cest{Code: "0500100", Description: "Cimento", Segment: "Cimentos"}},

@@ -40,7 +40,10 @@ func page(rows string) string {
 		}
 		text += "</table>"
 	}
-	return text
+	// The annexes after the XXVI repeat goods or are forms.
+	return text + `<p class="A6-1Subtitulo" align="center"> ANEXO XXVII </p><table>` +
+		row("A9", "1.0", "02.001.00", "1234", "Item") + "</table>" +
+		`<p class="A6-1Subtitulo" align="center"> ANEXO XXVIII </p><table></table>`
 }
 
 func TestParse(t *testing.T) {
@@ -73,13 +76,14 @@ func TestParseErrors(t *testing.T) {
 	}
 	for name, content := range map[string]string{
 		"no annex":          "<html></html>",
-		"an annex less":     strings.Replace(page(good), "ANEXO XXVI", "", 1),
+		"an annex less":     strings.Replace(page(good), "ANEXO XXVI ", "", 1),
 		"no goods":          page(""),
 		"twice in force":    page(good + good),
 		"other segment":     page(good + row("A9", "1.0", "02.009.00", "1234", "a")),
 		"unknown segment":   page(row("A9", "1.0", "77.001.00", "1234", "a")),
 		"no description":    page(row("A9", "1.0", "01.001.00", "1234", " . ")),
 		"pending amendment": page(row("A9-Remissao", "Nova redação, efeitos a partir de 1º.01.27.") + good),
+		"pending, 4 digits": page(row("A9-Remissao", "Nova redação, efeitos a partir de 01.01.2027.") + good),
 		"pending, two days": page(row("A9-Remissao", "Nova redação, efeitos 27.09.26. a 31.08.28") + good),
 	} {
 		if data, err := parse(content, today); err == nil {
