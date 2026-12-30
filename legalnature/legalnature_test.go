@@ -229,3 +229,15 @@ func TestGetRetired(t *testing.T) {
 		}
 	}
 }
+
+func TestResultsAreCopies(t *testing.T) {
+	*legalnature.Get("2076").CurrentCode = "0000"
+	for _, ln := range legalnature.ListByCategory("2", legalnature.ListByCategoryOptions{IncludeRetired: true}) {
+		if ln.CurrentCode != nil {
+			*ln.CurrentCode = "0000"
+		}
+	}
+	if code := *legalnature.Get("2076").CurrentCode; code != "2070" {
+		t.Errorf("a caller changed the table \t Expected: 2070 | Received: %v", code)
+	}
+}
