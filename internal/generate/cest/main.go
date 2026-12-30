@@ -24,7 +24,7 @@ const (
 	source = "https://www.confaz.fazenda.gov.br/legislacao/convenios/2018/CV142_18"
 	// goodsAnnexes is the number of annexes from II to XXVI.
 	goodsAnnexes = 25
-	// minimum is just below the 1040 codes in force today.
+	// minimum is just below the 1043 codes in force today.
 	minimum = 1000
 	revoked = "REVOGADO"
 )
@@ -46,10 +46,11 @@ var (
 	noteRegex           = regexp.MustCompile(`class="[^"]*Remiss[^"]*"`)
 	supersededNoteRegex = regexp.MustCompile(`^Redação (?:anterior|original)`)
 
-	// effectiveRegex is the date an amendment takes effect from, in the three
+	// effectiveRegex is the date an amendment takes effect from, in the four
 	// spellings of the CONFAZ: "efeitos a partir de 01.02.25", "efeitos
-	// 01.06.21" and "efeitos a partir de 1º.01.27".
-	effectiveRegex = regexp.MustCompile(`efeitos(?: a partir)?(?: de)? (1[º°o]|\d{2})\.(\d{2})\.(\d{2})\b`)
+	// 01.06.21", "efeitos a partir de 1º.01.27" and "efeitos a partir de
+	// 01.03.2020".
+	effectiveRegex = regexp.MustCompile(`efeitos(?: a partir)?(?: de)? (1[º°o]|\d{2})\.(\d{2})\.(?:20)?(\d{2})\b`)
 )
 
 type entry struct {
@@ -86,15 +87,17 @@ func run() error {
 
 func parse(page string, today time.Time) ([]entry, error) {
 	headings := annexRegex.FindAllStringSubmatchIndex(page, -1)
-	if len(headings) != goodsAnnexes+1 || page[headings[0][2]:headings[0][3]] != "I" ||
+	if len(headings) <= goodsAnnexes || page[headings[0][2]:headings[0][3]] != "I" ||
 		page[headings[goodsAnnexes][2]:headings[goodsAnnexes][3]] != "XXVI" {
-		return nil, fmt.Errorf("the page has %d annexes, not Anexos I to XXVI", len(headings))
+		return nil, fmt.Errorf("the page has %d annexes and does not start with Anexos I to XXVI", len(headings))
 	}
 
 	var segments map[string]string
 	var data []entry
 	seen := map[string]bool{}
-	for i, heading := range headings {
+	// Anexos XXVII to XXIX list no segment: the first repeats goods of the
+	// others and the last two are forms.
+	for i, heading := range headings[:goodsAnnexes+1] {
 		end := len(page)
 		if i+1 < len(headings) {
 			end = headings[i+1][0]
