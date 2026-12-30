@@ -25,18 +25,22 @@ var codeByName = sync.OnceValue(func() map[nameKey]string {
 	return index
 })
 
-// normalizeName drops accents, case and repeated whitespace.
+// normalizeName drops accents, case, repeated whitespace and the variants of
+// the apostrophe.
 func normalizeName(name string) string {
-	name = strings.ToUpper(text.RemoveAccents(name))
+	name = strings.ToUpper(apostrophes.Replace(text.RemoveAccents(name)))
 	name = strings.ReplaceAll(name, "ß", "SS")
 	return strings.Join(strings.Fields(name), " ")
 }
 
+// apostrophes writes the variants of the apostrophe the way the names do.
+var apostrophes = strings.NewReplacer("’", "'", "‘", "'", "´", "'", "`", "'")
+
 // GetCodeByNameParams carries the name and the state of the municipality
 // to look up.
 type GetCodeByNameParams struct {
-	// MunicipalityName is the name; accents, case and repeated whitespace
-	// are ignored.
+	// MunicipalityName is the name; accents, case, repeated whitespace
+	// and the kind of apostrophe are ignored.
 	MunicipalityName string
 	// StateCode is the 2-letter code of its state, case-insensitive. It is
 	// required: the same name may exist in more than one state.
