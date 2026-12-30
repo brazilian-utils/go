@@ -190,6 +190,10 @@ cep.RemoveSymbols("91906-292")  // "91906292"
 
 // Extrair somente os dígitos (normalizar, truncando em 8)
 cep.Parse("01001-000")  // "01001000"
+
+// Descobrir o estado de um CEP, sem consulta à internet
+sp := cep.GetState("01310-100")
+fmt.Println(sp.Code)  // "SP"
 ```
 
 ---
@@ -927,6 +931,10 @@ fmt.Println(info.StateCode, info.RegionCode)  // "SP" "SE"
 
 // Listar os DDDs de um estado
 areacode.ListByState("SP")  // [11 12 13 14 15 16 17 18 19]
+
+// DDD de um município, pelo código do IBGE
+ddd := areacode.GetByMunicipalityCode("3550308")
+fmt.Println(*ddd)  // 11
 ```
 
 ---
@@ -945,6 +953,13 @@ fmt.Println(m.Name, m.StateCode)  // "São Paulo" "SP"
 // Listar municípios de um estado
 df := municipality.List("DF")
 fmt.Println(df[0].Name)  // "Brasília"
+
+// Buscar o código do IBGE pelo nome
+code := municipality.GetCodeByName(municipality.GetCodeByNameParams{MunicipalityName: "sao paulo", StateCode: "SP"})
+fmt.Println(*code)  // "3550308"
+
+// Listar municípios de um DDD
+municipality.ListByAreaCode("61")
 ```
 
 ---
@@ -966,6 +981,13 @@ state.GetCodeByName("São Paulo")   // "SP"
 
 // Fuso horário do estado
 state.GetTimezone("SP")  // "America/Sao_Paulo"
+
+// Capital do estado
+state.GetCapital("SP").Name  // "São Paulo"
+
+// Regiões do IBGE e os estados de cada uma
+state.GetRegions()
+state.ListByRegion("S")  // Paraná, Rio Grande do Sul, Santa Catarina
 ```
 
 ---
@@ -1212,6 +1234,10 @@ cep.RemoveSymbols("91906-292")  // "91906292"
 
 // Keep only digits (normalize, capped to 8)
 cep.Parse("01001-000")  // "01001000"
+
+// Find the state of a CEP, without any network request
+sp := cep.GetState("01310-100")
+fmt.Println(sp.Code)  // "SP"
 ```
 
 ---
@@ -1949,6 +1975,10 @@ fmt.Println(info.StateCode, info.RegionCode)  // "SP" "SE"
 
 // List the DDDs of a state
 areacode.ListByState("SP")  // [11 12 13 14 15 16 17 18 19]
+
+// The DDD of a municipality, by its IBGE code
+ddd := areacode.GetByMunicipalityCode("3550308")
+fmt.Println(*ddd)  // 11
 ```
 
 ---
@@ -1967,6 +1997,13 @@ fmt.Println(m.Name, m.StateCode)  // "São Paulo" "SP"
 // List the municipalities of a state
 df := municipality.List("DF")
 fmt.Println(df[0].Name)  // "Brasília"
+
+// Look the IBGE code up by the name
+code := municipality.GetCodeByName(municipality.GetCodeByNameParams{MunicipalityName: "sao paulo", StateCode: "SP"})
+fmt.Println(*code)  // "3550308"
+
+// List the municipalities of a DDD
+municipality.ListByAreaCode("61")
 ```
 
 ---
@@ -1988,6 +2025,13 @@ state.GetCodeByName("São Paulo")   // "SP"
 
 // The state's time zone
 state.GetTimezone("SP")  // "America/Sao_Paulo"
+
+// The state's capital
+state.GetCapital("SP").Name  // "São Paulo"
+
+// The IBGE regions and the states of each one
+state.GetRegions()
+state.ListByRegion("S")  // Paraná, Rio Grande do Sul, Santa Catarina
 ```
 
 ---
