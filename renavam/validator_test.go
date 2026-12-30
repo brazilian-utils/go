@@ -7,7 +7,7 @@ import (
 )
 
 var tables = []struct {
-	input    string
+	input    interface{}
 	expected bool
 }{
 	{"86769597308", true},
@@ -20,6 +20,19 @@ var tables = []struct {
 	{"", false},
 	{"00000000000", false},
 	{"11111111111", false},
+	{12345678900, true},
+	{"639884962", true}, // old format, 9 digits
+	{639884962, true},
+	{"0063988.4962", true},
+	{"0063988/4962", true},
+	{"00639884-962", true},
+	{" 00639884962 ", true},
+	{"00639884_962", false},
+	{"0639884962", false}, // 10 digits
+	{8794266580, false},
+	{-639884962, false},
+	{63988496.2, false},
+	{nil, false},
 }
 
 func TestValidate(t *testing.T) {

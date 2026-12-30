@@ -43,13 +43,28 @@ var validationTests = []struct {
 	// Invalid: non-numeric
 	{"abcd1234efgh", false},
 
-	// Edge case: 13 digits for SP (01) and MG (02)
-	{"3244567800167", true},
-	{"7865793030175", true},
-	{"2195408310272", true},
-
-	// Invalid: 13 digits for non-SP/MG state
+	// Invalid: 13 digits, even for SP (01) and MG (02)
+	{"3244567800167", false},
+	{"7865793030175", false},
+	{"2195408310272", false},
 	{"0123456780312", false},
+
+	// Leading zeros of the sequential number left out
+	{"000010191", true},
+	{"123450159", true},
+	{"12345 01 59", true},
+	{"1 2345 01 59", true},
+	{"123 4567 01 91", true},
+	{"10191", true},
+	{"0191", false},
+
+	// Any other character, or a separator inside a group
+	{"ab102385010671", false},
+	{"102385010671ab", false},
+	{"1023_8501_06_71", false},
+	{"1023(8501)0671", false},
+	{"1234 5678 0 1 91", false},
+	{" 1234.5678-01/91\n", true},
 }
 
 func TestIsValid(t *testing.T) {

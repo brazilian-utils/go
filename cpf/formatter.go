@@ -1,41 +1,39 @@
 package cpf
 
 import (
-	"bytes"
-	"fmt"
 	"strings"
 
 	"github.com/brazilian-utils/go/helpers"
 )
 
-var dotIndexes = []int{3, 6}
-var hyphenIndexes = []int{9}
+const pattern = "000.000.000-00"
 
-// Format returns the CPF with all the "." and "-"
-func Format(cpf string) string {
-	cpfNumbers := helpers.OnlyNumbers(cpf)
+// Hides the first 3 digits and the 2 check digits.
+const obfuscatedPattern = "***.000.000-**"
 
-	// Truncate the CPF to its maximum size
-	if len(cpfNumbers) > cpfSize {
-		cpfNumbers = cpfNumbers[:cpfSize]
-	}
-
-	return format(cpfNumbers)
+// FormatOptions controls Format.
+type FormatOptions struct {
+	// Pad left-pads the value with zeros to 11 digits first.
+	Pad bool
+	// Obfuscate hides the first 3 digits and the 2 check digits with '*',
+	// after padding.
+	Obfuscate bool
 }
 
-func format(nomalizedCpf string) string {
-	buf := bytes.Buffer{}
-	for index, character := range nomalizedCpf {
-		if helpers.ContainsInt(dotIndexes, index) {
-			buf.WriteString(".")
-		}
-		if helpers.ContainsInt(hyphenIndexes, index) {
-			buf.WriteString("-")
-		}
-		buf.WriteString(fmt.Sprintf("%c", character))
+// Format formats a CPF as "000.000.000-00", masking as far as the digits
+// go. The value is a string or a non-negative integer; anything else gives
+// an empty string.
+func Format(value interface{}, opts ...FormatOptions) string {
+	var o FormatOptions
+	if len(opts) > 0 {
+		o = opts[0]
 	}
 
-	return buf.String()
+	masked := helpers.MaskDigits(value, pattern, o.Pad)
+	if o.Obfuscate {
+		return helpers.Obfuscate(masked, obfuscatedPattern)
+	}
+	return masked
 }
 
 // RemoveSymbols removes the CPF formatting symbols ('.', '-'), keeping
@@ -46,10 +44,8 @@ func RemoveSymbols(value string) string {
 }
 
 // Parse removes CPF formatting and keeps only digits, capped to 11 digits.
-func Parse(value string) string {
-	digits := helpers.OnlyNumbers(value)
-	if len(digits) > cpfSize {
-		digits = digits[:cpfSize]
-	}
-	return digits
+// The value is a string or a non-negative integer; anything else gives an
+// empty string.
+func Parse(value interface{}) string {
+	return helpers.ParseDigits(value, cpfSize)
 }

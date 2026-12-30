@@ -1,26 +1,19 @@
 package renavam
 
 import (
+	"fmt"
 	"math/rand"
 	"strconv"
-	"strings"
+
+	"github.com/brazilian-utils/go/helpers"
 )
 
 // Generate generates a random valid RENAVAM (11 digits, unformatted).
 func Generate() string {
 	for {
-		var sb strings.Builder
-		for i := 0; i < 10; i++ {
-			sb.WriteString(strconv.Itoa(rand.Intn(10)))
-		}
-		base := sb.String()
-		if allSame(base) {
-			continue
-		}
-
-		candidate := base + strconv.Itoa(checkDigit(base))
-		if IsValid(candidate) {
-			return candidate
+		base := fmt.Sprintf("%010d", rand.Int63n(10000000000))
+		if !helpers.IsRepeated(base) {
+			return base + strconv.Itoa(checkDigit(base))
 		}
 	}
 }

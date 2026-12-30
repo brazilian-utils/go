@@ -34,6 +34,13 @@ var tables = []struct {
 	// Invalid characters
 	{"1234567890a", false},
 	{"A2C45678901", false},
+	{"ab00000000119", false},
+	{"00000000119ab", false},
+	{"000000001_19", false},
+
+	// Separators in any position
+	{"000000001/19", true},
+	{" 0-0.0 000001--19\n", true},
 
 	// Invalid check digits
 	{"12345678901", false},

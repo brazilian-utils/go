@@ -7,13 +7,18 @@ import (
 )
 
 var formatTests = []struct {
-	input    string
+	input    interface{}
 	expected string
 }{
 	{"277297118187", "27.729.71181/87"},
 	{"11.583.00249/85", "11.583.00249/85"},
 	{"27729", "27.729"},
 	{"", ""},
+	{277297118187, "27.729.71181/87"},
+	{-1, ""},
+	{1.5, ""},
+	{9007199254740992, ""},
+	{nil, ""},
 }
 
 func TestFormat(t *testing.T) {
@@ -25,7 +30,7 @@ func TestFormat(t *testing.T) {
 }
 
 var isValidTests = []struct {
-	input    string
+	input    interface{}
 	expected bool
 }{
 	{"11.583.00249/85", true},
@@ -36,6 +41,13 @@ var isValidTests = []struct {
 	{"1234567890", false},
 	{"aa.583.00249/85", false},
 	{"", false},
+	{277297118187, true},
+	{" 27729 - 7118187\n", true},
+	{"115.830.02498/5", false}, // separators inside the groups
+	{"27#729#71181/87", false},
+	{-277297118187, false},
+	{336854, false},
+	{nil, false},
 }
 
 func TestIsValid(t *testing.T) {
@@ -47,7 +59,7 @@ func TestIsValid(t *testing.T) {
 }
 
 var parseTests = []struct {
-	input    string
+	input    interface{}
 	expected string
 }{
 	{"27.729.71181/87", "277297118187"},
@@ -55,6 +67,11 @@ var parseTests = []struct {
 	{"27.?ABC729.71181/87abc", "277297118187"},
 	{"", ""},
 	{"277297118187999", "277297118187"},
+	{277297118187, "277297118187"},
+	{-1, ""},
+	{1.5, ""},
+	{9007199254740992, ""},
+	{nil, ""},
 }
 
 func TestParse(t *testing.T) {

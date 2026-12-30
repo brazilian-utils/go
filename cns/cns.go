@@ -2,41 +2,29 @@
 // Saúde) number.
 package cns
 
-import (
-	"strings"
-
-	"github.com/brazilian-utils/go/helpers"
-)
+import "github.com/brazilian-utils/go/helpers"
 
 const cnsSize = 15
 
-// cleanMask keeps digits and the usual grouping separators (whitespace,
-// '.', '-', '/'); any other character makes the value invalid.
-func cleanMask(value string) string {
-	var b strings.Builder
-	for _, r := range value {
-		switch r {
-		case ' ', '.', '-', '/':
-			continue
-		case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
-			b.WriteRune(r)
-		default:
-			return ""
-		}
-	}
-	return b.String()
-}
+const pattern = "000 0000 0000 0000"
+
+var cnsRegex = helpers.DigitGroupsRegexp(3, 4, 4, 4)
 
 // IsValid validates a CNS number: 15 digits. Definitive cards (starting
 // 1 or 2) and provisional ones (starting 7, 8 or 9) each use their own
 // modulus 11 rule; a number starting with 5 (or anything else) is
 // rejected.
-func IsValid(value string) bool {
-	digits := helpers.OnlyNumbers(value)
-	if len(digits) != cnsSize || digits != cleanMask(value) {
+//
+// The value is a string or a non-negative integer. Whitespace, '.', '-' and
+// '/' are accepted between the groups of the mask, and whitespace around the
+// value; anything else makes it invalid.
+func IsValid(value interface{}) bool {
+	raw, ok := helpers.LookupString(value)
+	if !ok || !cnsRegex.MatchString(raw) {
 		return false
 	}
 
+	digits := helpers.OnlyNumbers(raw)
 	switch digits[0] {
 	case '1', '2':
 		return isValidDefinitive(digits)
@@ -88,44 +76,15 @@ type FormatOptions struct {
 
 // Format formats a CNS number into groups of 3-4-4-4 digits separated by
 // spaces, masking as far as the digits go.
-func Format(value string, opts ...FormatOptions) string {
-	digits := helpers.OnlyNumbers(value)
-	if len(opts) > 0 && opts[0].Pad && digits != "" && len(digits) < cnsSize {
-		digits = strings.Repeat("0", cnsSize-len(digits)) + digits
-	}
-	if len(digits) > cnsSize {
-		digits = digits[:cnsSize]
-	}
-	if digits == "" {
-		return ""
-	}
-
-	groupSizes := []int{3, 4, 4, 4}
-	var b strings.Builder
-	pos := 0
-	for gi, size := range groupSizes {
-		if pos >= len(digits) {
-			break
-		}
-		if gi > 0 {
-			b.WriteString(" ")
-		}
-		end := pos + size
-		if end > len(digits) {
-			end = len(digits)
-		}
-		b.WriteString(digits[pos:end])
-		pos = end
-	}
-	return b.String()
+// The value is a string or a non-negative integer; anything else gives an
+// empty string.
+func Format(value interface{}, opts ...FormatOptions) string {
+	return helpers.MaskDigits(value, pattern, len(opts) > 0 && opts[0].Pad)
 }
 
 // Parse removes CNS formatting and keeps only digits, capped to 15
-// digits.
-func Parse(value string) string {
-	digits := helpers.OnlyNumbers(value)
-	if len(digits) > cnsSize {
-		digits = digits[:cnsSize]
-	}
-	return digits
+// digits. The value is a string or a non-negative integer; anything else
+// gives an empty string.
+func Parse(value interface{}) string {
+	return helpers.ParseDigits(value, cnsSize)
 }

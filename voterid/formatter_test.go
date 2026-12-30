@@ -7,7 +7,7 @@ import (
 )
 
 var formatTests = []struct {
-	input    string
+	input    interface{}
 	expected string
 }{
 	// Valid voter IDs
@@ -20,16 +20,27 @@ var formatTests = []struct {
 	// Already formatted
 	{"6908 4709 28 28", "6908 4709 28 28"},
 
-	// Invalid voter IDs should return empty string
-	{"12345", ""},
-	{"690847092827", ""},
+	// The check digits are not verified
+	{"690847092827", "6908 4709 28 27"},
+
+	// Partial voter IDs
+	{"1", "1"},
+	{"12345", "1234 5"},
+	{"123456780", "1234 5678 0"},
+
+	// No digits
 	{"", ""},
 	{"abcdefghijkl", ""},
-	{"123456789011", ""},
 
-	// Edge case: 13 digits should be truncated to 12 for display
+	// Digits after the 12th are dropped
 	{"3244567800167", "3244 5678 00 16"},
 	{"7865793030175", "7865 7930 30 17"},
+
+	{690847092828, "6908 4709 28 28"},
+	{-1, ""},
+	{1.5, ""},
+	{9007199254740992, ""},
+	{nil, ""},
 }
 
 func TestFormat(t *testing.T) {
@@ -41,14 +52,39 @@ func TestFormat(t *testing.T) {
 	}
 }
 
+var formatOptionsTests = []struct {
+	input    interface{}
+	opts     voterid.FormatOptions
+	expected string
+}{
+	{"123450159", voterid.FormatOptions{Pad: true}, "0001 2345 01 59"},
+	{"", voterid.FormatOptions{Pad: true}, ""},
+	{"123456780175", voterid.FormatOptions{Obfuscate: true}, "***4 5678 01 **"},
+	{"12", voterid.FormatOptions{Obfuscate: true}, "**"},
+	{123450159, voterid.FormatOptions{Pad: true, Obfuscate: true}, "***1 2345 01 **"},
+}
+
+func TestFormatOptions(t *testing.T) {
+	for _, table := range formatOptionsTests {
+		if res := voterid.Format(table.input, table.opts); res != table.expected {
+			t.Errorf("Failing for %v %+v \t Expected: %v | Received: %v", table.input, table.opts, table.expected, res)
+		}
+	}
+}
+
 var parseTests = []struct {
-	input    string
+	input    interface{}
 	expected string
 }{
 	{"1234 5678 01 24", "123456780124"},
 	{"123456780124", "123456780124"},
 	{"", ""},
-	{"1234 5678 8 01 91", "1234567880191"},
+	{"1234 5678 8 01 91", "123456788019"}, // capped to 12 digits
+	{123456780124, "123456780124"},
+	{-1, ""},
+	{1.5, ""},
+	{9007199254740992, ""},
+	{nil, ""},
 }
 
 func TestParse(t *testing.T) {

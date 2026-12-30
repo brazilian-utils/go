@@ -1,18 +1,35 @@
 package renavam
 
+import (
+	"regexp"
+
+	"github.com/brazilian-utils/go/helpers"
+)
+
 const renavamSize = 11
+
+// renavamRegex accepts the old format (9 digits) and the new one (11).
+var renavamRegex = regexp.MustCompile(`^(?:\d{9}|\d{11})$`)
 
 var weights = []int{2, 3, 4, 5, 6, 7, 8, 9, 2, 3}
 
-// IsValid validates a Brazilian vehicle registration number (RENAVAM).
-// A valid RENAVAM is exactly 11 digits, not all the same digit, with a
-// correct check digit.
-func IsValid(renavam string) bool {
-	if len(renavam) != renavamSize || !isDigits(renavam) || allSame(renavam) {
+// IsValid validates a Brazilian vehicle registration number (RENAVAM): 11
+// digits, or the 9 digits of the old format, left-padded with zeros to 11. A
+// RENAVAM whose digits are all the same is rejected.
+//
+// The value is a string or a non-negative integer. Whitespace, '.', '-' and
+// '/' are ignored in any position; anything else makes it invalid.
+func IsValid(renavam interface{}) bool {
+	raw, ok := helpers.LookupString(renavam)
+	if !ok {
 		return false
 	}
-
-	return checkDigit(renavam) == int(renavam[10]-'0')
+	digits := helpers.RemoveSeparators(raw)
+	if !renavamRegex.MatchString(digits) {
+		return false
+	}
+	digits = helpers.PadLeft(digits, renavamSize)
+	return !helpers.IsRepeated(digits) && checkDigit(digits) == int(digits[10]-'0')
 }
 
 // checkDigit computes the verification digit from the first 10 digits (reversed).
@@ -27,22 +44,4 @@ func checkDigit(renavam string) int {
 		return 0
 	}
 	return dv
-}
-
-func isDigits(s string) bool {
-	for _, c := range s {
-		if c < '0' || c > '9' {
-			return false
-		}
-	}
-	return len(s) > 0
-}
-
-func allSame(s string) bool {
-	for i := 1; i < len(s); i++ {
-		if s[i] != s[0] {
-			return false
-		}
-	}
-	return true
 }

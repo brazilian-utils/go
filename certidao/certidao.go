@@ -5,97 +5,84 @@ package certidao
 
 import (
 	"strconv"
-	"strings"
 
 	"github.com/brazilian-utils/go/helpers"
 )
 
 const certidaoSize = 32
 
-// bookTypeNames maps the raw book type code (1-9) to its name.
-var bookTypeNames = map[int]string{
-	1: "birth",
-	2: "marriage",
-	3: "religiousMarriage",
-	4: "death",
-	5: "stillbirth",
-	6: "banns",
-	7: "other",
-	8: "emancipation",
-	9: "interdiction",
+// Number of digits before the 2 check digits
+const baseSize = 30
+
+const serviceCode = "55"
+
+const pattern = "000000 00 00 0000 0 00000 000 0000000 00"
+
+var certidaoRegex = helpers.DigitGroupsRegexp(6, 2, 2, 4, 1, 5, 3, 7, 2)
+
+// bookTypes has the names of the book types, in the order of their raw codes
+// (1-9).
+var bookTypes = []string{
+	"birth",
+	"marriage",
+	"religious-marriage",
+	"death",
+	"stillbirth",
+	"banns",
+	"other",
+	"emancipation",
+	"interdiction",
 }
 
-func cleanMask(value string) string {
-	var b strings.Builder
-	for _, r := range value {
-		switch r {
-		case ' ', '.', '-', '/':
-			continue
-		case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
-			b.WriteRune(r)
-		default:
-			return ""
-		}
+// checkDigit computes a modulus 11 check digit, where 10 becomes 1. The
+// weights increase by 1 from left to right, up to 31 for the last digit.
+func checkDigit(digits string) int {
+	sum := 0
+	for i := 0; i < len(digits); i++ {
+		sum += int(digits[i]-'0') * (certidaoSize - len(digits) + i)
 	}
-	return b.String()
+	if rest := sum % 11; rest < 10 {
+		return rest
+	}
+	return 1
 }
 
-// dv computes the ISO-7064-like modulus 11 check digit used by the
-// matrícula: weights start at 2 for the rightmost digit and increase by
-// 1 leftward (no wraparound).
-func dv(base string) int {
-	peso := 2
-	soma := 0
-	for i := len(base) - 1; i >= 0; i-- {
-		soma += int(base[i]-'0') * peso
-		peso++
-	}
-	resto := soma % 11
-	if resto < 2 {
-		return 0
-	}
-	return 11 - resto
-}
-
-func checkDigits(base30 string) string {
-	d1 := dv(base30)
-	d2 := dv(base30 + string(rune('0'+d1)))
-	return string(rune('0'+d1)) + string(rune('0'+d2))
+// checkDigits computes the 2 check digits of the first 30 digits.
+func checkDigits(base string) string {
+	first := strconv.Itoa(checkDigit(base))
+	return first + strconv.Itoa(checkDigit(base+first))
 }
 
 // IsValidOptions controls IsValid.
 type IsValidOptions struct {
-	// Accept narrows the valid book types to the listed raw codes
-	// (1-9). Default: every type.
-	Accept []int
+	// Accept narrows the valid book types to the listed ones: "birth",
+	// "marriage", "religious-marriage", "death", "stillbirth", "banns",
+	// "other", "emancipation" and "interdiction". Default (nil): every
+	// type. An empty list accepts none.
+	Accept []string
 }
 
 // IsValid validates the 32-digit matrícula of a certidão de registro
-// civil.
+// civil. Whitespace, '.', '-' and '/' are accepted between the groups of the
+// mask, and whitespace around the value; any other character makes it
+// invalid.
 func IsValid(value string, opts ...IsValidOptions) bool {
-	digits := helpers.OnlyNumbers(value)
-	if len(digits) != certidaoSize || digits != cleanMask(value) {
+	if !certidaoRegex.MatchString(value) {
 		return false
 	}
-
-	service := digits[8:10]
-	if service != "55" {
+	digits := helpers.OnlyNumbers(value)
+	if digits[8:10] != serviceCode || checkDigits(digits[:baseSize]) != digits[baseSize:] {
 		return false
 	}
 
 	typeCode := int(digits[14] - '0')
-	if typeCode < 1 || typeCode > 9 {
+	if typeCode == 0 {
 		return false
 	}
-
-	if len(opts) > 0 && opts[0].Accept != nil {
-		if !helpers.ContainsInt(opts[0].Accept, typeCode) {
-			return false
-		}
+	if len(opts) == 0 || opts[0].Accept == nil {
+		return true
 	}
-
-	base30 := digits[:30]
-	return checkDigits(base30) == digits[30:32]
+	return helpers.Contains(opts[0].Accept, bookTypes[typeCode-1])
 }
 
 // FormatOptions controls Format.
@@ -104,64 +91,36 @@ type FormatOptions struct {
 	Pad bool
 }
 
-var groupSizes = []int{6, 2, 2, 4, 1, 5, 3, 7, 2}
-
 // Format formats the matrícula into the printed mask of art. 473: the 32
 // digits grouped as 6 2 2 4 1 5 3 7 2, separated by spaces. Masks as far
 // as the digits go.
-func Format(value string, opts ...FormatOptions) string {
-	digits := helpers.OnlyNumbers(value)
-	if len(opts) > 0 && opts[0].Pad && digits != "" && len(digits) < certidaoSize {
-		digits = strings.Repeat("0", certidaoSize-len(digits)) + digits
-	}
-	if len(digits) > certidaoSize {
-		digits = digits[:certidaoSize]
-	}
-	if digits == "" {
-		return ""
-	}
-
-	var b strings.Builder
-	pos := 0
-	for gi, size := range groupSizes {
-		if pos >= len(digits) {
-			break
-		}
-		if gi > 0 {
-			b.WriteString(" ")
-		}
-		end := pos + size
-		if end > len(digits) {
-			end = len(digits)
-		}
-		b.WriteString(digits[pos:end])
-		pos = end
-	}
-	return b.String()
+// The value is a string or a non-negative integer; anything else gives an
+// empty string.
+func Format(value interface{}, opts ...FormatOptions) string {
+	return helpers.MaskDigits(value, pattern, len(opts) > 0 && opts[0].Pad)
 }
 
 // Parse removes the certidão matrícula formatting and keeps only digits,
-// capped to 32 digits.
-func Parse(value string) string {
-	digits := helpers.OnlyNumbers(value)
-	if len(digits) > certidaoSize {
-		digits = digits[:certidaoSize]
-	}
-	return digits
+// capped to 32 digits. The value is a string or a non-negative integer;
+// anything else gives an empty string.
+func Parse(value interface{}) string {
+	return helpers.ParseDigits(value, certidaoSize)
 }
 
 // Info is the parsed matrícula of a certidão de registro civil.
 type Info struct {
-	RegistryCNS  string
-	Acervo       string
-	Service      string
-	Year         int
-	Type         string
-	TypeCode     int
-	Book         string
-	Page         string
-	Term         string
-	CheckDigits  string
+	RegistryCNS string
+	Acervo      string
+	Service     string
+	Year        int
+	// Type is the name of the book type, one of those of
+	// IsValidOptions.Accept.
+	Type        string
+	TypeCode    int
+	Book        string
+	Page        string
+	Term        string
+	CheckDigits string
 }
 
 // GetInfo parses the matrícula into its fields; returns nil when it is
@@ -180,11 +139,11 @@ func GetInfo(value string) *Info {
 		Acervo:      digits[6:8],
 		Service:     digits[8:10],
 		Year:        year,
-		Type:        bookTypeNames[typeCode],
+		Type:        bookTypes[typeCode-1],
 		TypeCode:    typeCode,
 		Book:        digits[15:20],
 		Page:        digits[20:23],
-		Term:        digits[23:30],
-		CheckDigits: digits[30:32],
+		Term:        digits[23:baseSize],
+		CheckDigits: digits[baseSize:],
 	}
 }

@@ -38,6 +38,17 @@ func TestGenerateWithZeroBranch(t *testing.T) {
 	}
 }
 
+func TestGenerateWithInvalidBranch(t *testing.T) {
+	for _, branch := range []int{-1, 10000, 12345} {
+		for i := 0; i < 20; i++ {
+			generated := cnpj.Generate(cnpj.GenerateOptions{Branch: branch})
+			if !cnpj.IsValid(generated) || generated[8:12] == "0000" {
+				t.Errorf("Unexpected CNPJ for branch %d: %v", branch, generated)
+			}
+		}
+	}
+}
+
 func TestGenerateAlphanumeric(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		generated := cnpj.Generate(cnpj.GenerateOptions{Version: 2})
@@ -47,5 +58,12 @@ func TestGenerateAlphanumeric(t *testing.T) {
 		if !cnpj.IsValid(generated, cnpj.IsValidOptions{Version: 2}) {
 			t.Errorf("Expected generated alphanumeric CNPJ to be valid, got %v", generated)
 		}
+	}
+}
+
+func TestGenerateAlphanumericWithBranch(t *testing.T) {
+	generated := cnpj.Generate(cnpj.GenerateOptions{Version: 2, Branch: 3})
+	if !cnpj.IsValid(generated, cnpj.IsValidOptions{Version: 2}) || generated[8:12] != "0003" {
+		t.Errorf("Expected a valid CNPJ with branch 0003, got %v", generated)
 	}
 }
