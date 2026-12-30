@@ -6,9 +6,9 @@ package bank
 import (
 	_ "embed"
 	"encoding/json"
-	"fmt"
-	"strconv"
-	"strings"
+	"math"
+
+	"github.com/brazilian-utils/go/helpers"
 )
 
 //go:generate go run ../internal/generate/bank
@@ -28,9 +28,9 @@ type sourceFile struct {
 }
 
 var (
-	all      []Bank
-	byCode   map[string]Bank
-	byISPB   map[string]Bank
+	all    []Bank
+	byCode map[string]Bank
+	byISPB map[string]Bank
 )
 
 func init() {
@@ -55,36 +55,48 @@ func List() []Bank {
 	return result
 }
 
-// GetByCode looks a bank up by its 3-digit COMPE code. code may be a
-// string or a number (zero-padded to 3 digits). Returns nil when no bank
-// has that code.
+// GetByCode looks a bank up by its 3-digit COMPE code, given as a string or a
+// non-negative integer. Characters other than digits are ignored and leading
+// zeros may be missing: 1, "1" and "0-01" are all "001". Returns nil when no
+// bank has that code.
 func GetByCode(code interface{}) *Bank {
-	s, ok := normalizeCode(code, 3)
+	raw, ok := codeText(code)
 	if !ok {
 		return nil
 	}
-	b, ok := byCode[s]
-	if !ok {
-		return nil
-	}
-	copied := b
-	return &copied
+	return find(byCode, helpers.OnlyNumbers(raw), 3)
 }
 
-// GetByIspb looks a bank up by its 8-digit ISPB. value may be a string
-// or a number, with or without leading zeros. Returns nil when no bank
-// with a COMPE code has that ISPB.
+// GetByIspb looks a bank up by its 8-digit ISPB, given as a string or a
+// non-negative integer. Characters other than letters and digits are ignored
+// and leading zeros may be missing. Returns nil when no bank with a COMPE code
+// has that ISPB.
 func GetByIspb(value interface{}) *Bank {
-	s, ok := normalizeCode(value, 8)
+	raw, ok := codeText(value)
 	if !ok {
 		return nil
 	}
-	b, ok := byISPB[s]
+	return find(byISPB, helpers.OnlyAlphanumeric(raw), 8)
+}
+
+func find(banks map[string]Bank, key string, size int) *Bank {
+	if key == "" {
+		return nil
+	}
+	b, ok := banks[helpers.PadLeft(key, size)]
 	if !ok {
 		return nil
 	}
-	copied := b
-	return &copied
+	return &b
+}
+
+// codeText is helpers.LookupString, plus the float64 that encoding/json gives
+// for a whole number.
+func codeText(value interface{}) (string, bool) {
+	if f, ok := value.(float64); ok && f == math.Trunc(f) && math.Abs(f) <= helpers.MaxSafeInteger {
+		value = int64(f)
+	}
+	return helpers.LookupString(value)
 }
 
 // IsValidCode reports whether code is a known COMPE code (used by
@@ -92,27 +104,4 @@ func GetByIspb(value interface{}) *Bank {
 func IsValidCode(code string) bool {
 	_, ok := byCode[code]
 	return ok
-}
-
-func normalizeCode(value interface{}, width int) (string, bool) {
-	switch v := value.(type) {
-	case int:
-		return fmt.Sprintf("%0*d", width, v), true
-	case int64:
-		return fmt.Sprintf("%0*d", width, v), true
-	case float64:
-		return fmt.Sprintf("%0*d", width, int64(v)), true
-	case string:
-		trimmed := strings.TrimSpace(v)
-		if trimmed == "" {
-			return "", false
-		}
-		n, err := strconv.Atoi(trimmed)
-		if err != nil {
-			return "", false
-		}
-		return fmt.Sprintf("%0*d", width, n), true
-	default:
-		return "", false
-	}
 }

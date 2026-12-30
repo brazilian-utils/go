@@ -7,7 +7,7 @@ import (
 )
 
 var isValidTests = []struct {
-	input    string
+	input    interface{}
 	expected bool
 }{
 	{"4111111111111111", true},
@@ -19,6 +19,15 @@ var isValidTests = []struct {
 	{"60110000000", false},
 	{"abcdabcdabcd", false},
 	{"", false},
+	{4111111111111111, true},
+	{" 4111-1111.1111/1111 ", true},
+	{"4111\t1111  1111 1111", true},
+	{"-4111111111111111", false},
+	{"4111111111111111.", false},
+	{"4111_1111_1111_1111", false},
+	{-4111111111111111, false},
+	{411111111111111.1, false},
+	{nil, false},
 }
 
 func TestIsValid(t *testing.T) {

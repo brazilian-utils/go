@@ -271,23 +271,24 @@ currency.FormatCurrency(1234.56)  // "R$ 1.234,56"
 currency.FormatCurrency(1000000.00)  // "R$ 1.000.000,00"
 
 // Converter para texto (português)
-currency.ConvertRealToText(1234.56)  // "Mil duzentos e trinta e quatro reais e cinquenta e seis centavos"
-currency.ConvertRealToText(1.00)     // "Um real"
-currency.ConvertRealToText(0.50)     // "Cinquenta centavos"
-currency.ConvertRealToText(-100.00)  // "Menos cem reais"
+currency.ConvertRealToText(1234.56)  // "mil duzentos e trinta e quatro reais e cinquenta e seis centavos"
+currency.ConvertRealToText(1.00)     // "um real"
+currency.ConvertRealToText(0.50)     // "cinquenta centavos"
+currency.ConvertRealToText(-100.00)  // "menos cem reais"
 ```
 
 ---
 
 ### Boleto
 
-Validar boletos bancários brasileiros.
+Validar, formatar e ler boletos bancários (cobrança) e boletos de arrecadação (convênios e tributos).
 
 ```go
 import "github.com/brazilian-utils/go/boleto"
 
-// Validar linha digitável do boleto (47 dígitos)
-boleto.IsValid("34191790010104351004791020150008291070026000")  // true/false
+// Validar linha digitável (47 dígitos, ou 48 na arrecadação) ou código de barras (44 dígitos)
+boleto.IsValid("00190000090114971860168524522114675860000102656")   // true
+boleto.IsValid("846100000005246100291102005460339004695895061080")  // true (arrecadação)
 
 // Formatar a linha digitável
 boleto.Format("00190000090114971860168524522114675860000102656")
@@ -297,8 +298,9 @@ boleto.Format("00190000090114971860168524522114675860000102656")
 boleto.Parse("00190.00009 01149.718601 68524.522114 6 75860000102656")
 // "00190000090114971860168524522114675860000102656"
 
-// Gerar um boleto (cobrança bancária) válido aleatório
+// Gerar um boleto válido aleatório (cobrança bancária ou arrecadação)
 boleto.Generate()
+boleto.Generate(boleto.GenerateOptions{Type: "arrecadacao"})
 
 // Extrair banco, valor e data de vencimento
 info := boleto.GetInfo("00190000090114971860168524522114675860000102656")
@@ -1029,14 +1031,14 @@ bank.List()
 
 ### Bank Account
 
-Validação de conta bancária brasileira: código do banco, agência, conta e dígito verificador. Implementação parcial (ver documentação do pacote para o que é coberto).
+Validação de conta bancária brasileira: código do banco, agência, conta e dígito verificador. Nove bancos têm o cálculo do próprio dígito, os que não publicam o cálculo são conferidos só pela estrutura e os demais usam módulo 10 ou 11.
 
 ```go
 import "github.com/brazilian-utils/go/bankaccount"
 
 // Validar conta bancária
 bankaccount.IsValid(bankaccount.IsValidParams{
-    BankCode: "341", Agency: "1234", Account: "123456", Digit: "X",
+    BankCode: "341", Agency: "2545", Account: "02366", Digit: "1",
 })  // true
 ```
 
@@ -1559,23 +1561,24 @@ currency.FormatCurrency(1234.56)  // "R$ 1.234,56"
 currency.FormatCurrency(1000000.00)  // "R$ 1.000.000,00"
 
 // Convert to text (Portuguese)
-currency.ConvertRealToText(1234.56)  // "Mil duzentos e trinta e quatro reais e cinquenta e seis centavos"
-currency.ConvertRealToText(1.00)     // "Um real"
-currency.ConvertRealToText(0.50)     // "Cinquenta centavos"
-currency.ConvertRealToText(-100.00)  // "Menos cem reais"
+currency.ConvertRealToText(1234.56)  // "mil duzentos e trinta e quatro reais e cinquenta e seis centavos"
+currency.ConvertRealToText(1.00)     // "um real"
+currency.ConvertRealToText(0.50)     // "cinquenta centavos"
+currency.ConvertRealToText(-100.00)  // "menos cem reais"
 ```
 
 ---
 
 ### Boleto
 
-Validate Brazilian bank payment slips (boletos).
+Validate, format and read Brazilian bank slips (cobrança bancária) and boletos de arrecadação (utilities and taxes).
 
 ```go
 import "github.com/brazilian-utils/go/boleto"
 
-// Validate boleto digitable line (47 digits)
-boleto.IsValid("34191790010104351004791020150008291070026000")  // true/false
+// Validate a linha digitável (47 digits, or 48 for arrecadação) or a barcode (44 digits)
+boleto.IsValid("00190000090114971860168524522114675860000102656")   // true
+boleto.IsValid("846100000005246100291102005460339004695895061080")  // true (arrecadação)
 
 // Format the digitable line
 boleto.Format("00190000090114971860168524522114675860000102656")
@@ -1585,8 +1588,9 @@ boleto.Format("00190000090114971860168524522114675860000102656")
 boleto.Parse("00190.00009 01149.718601 68524.522114 6 75860000102656")
 // "00190000090114971860168524522114675860000102656"
 
-// Generate a random valid boleto (cobrança bancária)
+// Generate a random valid boleto (cobrança bancária or arrecadação)
 boleto.Generate()
+boleto.Generate(boleto.GenerateOptions{Type: "arrecadacao"})
 
 // Extract the bank, amount and due date
 info := boleto.GetInfo("00190000090114971860168524522114675860000102656")
@@ -2317,14 +2321,14 @@ bank.List()
 
 ### Bank Account
 
-Validation of a Brazilian bank account: bank code, agency, account and check digit. This is a partial implementation (see the package doc for what's covered).
+Validation of a Brazilian bank account: bank code, agency, account and check digit. Nine banks have their own check digit algorithm, the ones that publish none are checked by structure only and the others use modulus 10 or 11.
 
 ```go
 import "github.com/brazilian-utils/go/bankaccount"
 
 // Validate a bank account
 bankaccount.IsValid(bankaccount.IsValidParams{
-    BankCode: "341", Agency: "1234", Account: "123456", Digit: "X",
+    BankCode: "341", Agency: "2545", Account: "02366", Digit: "1",
 })  // true
 ```
 

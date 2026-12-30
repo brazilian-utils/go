@@ -1,145 +1,107 @@
 package boleto
 
 import (
-	"bytes"
-	"fmt"
-	"strconv"
+	"regexp"
+	"strings"
 
 	"github.com/brazilian-utils/go/helpers"
 )
 
-// Every Digitable Line from Boleto has exactly 47 characters
-const digitableLineLength = 47
+const (
+	// lineLength is the size of a cobrança bancária linha digitável.
+	lineLength = 47
+	// arrecadacaoLineLength is the size of an arrecadação linha digitável.
+	arrecadacaoLineLength = 48
+	// barcodeLength is the size of the barcode of both kinds of boleto.
+	barcodeLength = 44
 
-// A boleto de arrecadação linha digitável has exactly 48 characters.
-const arrecadacaoDigitableLineLength = 48
+	// arrecadacaoProduct is the first digit of every boleto de arrecadação.
+	arrecadacaoProduct = "8"
 
-var digitableLineToBoletoConvertPositions = []struct {
-	start int
-	end   int
-}{
-	{0, 4},
-	{32, 47},
-	{4, 9},
-	{10, 20},
-	{21, 31},
-}
+	// realCurrencyCode is the currency digit of a boleto in reais.
+	realCurrencyCode = '9'
 
-var partialsToVerifyMod10 = []struct {
-	start      int
-	end        int
-	digitIndex int
-}{
-	{0, 9, 9},
-	{10, 20, 20},
-	{21, 31, 31},
-}
+	// ispbOnlyPrefix starts a boleto of an institution without a COMPE code:
+	// bank 988 and currency 0. The ISPB is in the amount field.
+	ispbOnlyPrefix = "9880"
+)
 
-var mod10Weights = []int{2, 1}
+// formatRegex matches digits with any run of separators between them.
+var formatRegex = regexp.MustCompile(`^\d(?:` + helpers.Separators + `\d)*$`)
 
-var checkDigitMod11Position = 4
-
-var mod11Weights = struct {
-	initial   int
-	end       int
-	increment int
-}{2, 9, 1}
-
-// IsValid validates if a given Digitable Line is valid
+// IsValid validates a boleto: the 47-digit linha digitável or the 44-digit
+// barcode of a cobrança bancária, or the 48-digit linha digitável or the
+// 44-digit barcode of a boleto de arrecadação.
+//
+// Whitespace, '.', '-' and '/' are accepted between the digits; any other
+// character makes the value invalid.
 func IsValid(digitableLine string) bool {
-	digitableLineNumbers := helpers.OnlyNumbers(digitableLine)
-
-	if !isValidLength(digitableLineNumbers) {
+	digits, ok := readDigits(digitableLine)
+	if !ok {
 		return false
 	}
-	if !validateDigitableLinePartials(digitableLineNumbers) {
-		return false
-	}
-	return validateMod11CheckDigit(digitableLineNumbers)
+	return parseArrecadacao(digits) != nil || cobrancaBarcode(digits) != ""
 }
 
-// validates the string length
-func isValidLength(digitableLine string) bool {
-	return len(digitableLine) == digitableLineLength
+// readDigits returns the digits of a value that has only digits and separators
+// between them.
+func readDigits(value string) (string, bool) {
+	value = strings.TrimSpace(value)
+	return helpers.OnlyNumbers(value), formatRegex.MatchString(value)
 }
 
-func validateDigitableLinePartials(digitableLine string) bool {
-	isValid := true
-	for _, partial := range partialsToVerifyMod10 {
-		mod10 := getMod10(digitableLine[partial.start:partial.end])
-		digitCharacter := fmt.Sprintf("%c", digitableLine[partial.digitIndex])
-		digit, _ := strconv.Atoi(digitCharacter)
-		if digit != mod10 {
-			isValid = false
+// cobrancaBarcode returns the barcode of a cobrança bancária given as a linha
+// digitável or as a barcode, or "" when it is not valid.
+func cobrancaBarcode(digits string) string {
+	barcode := digits
+	switch len(digits) {
+	case barcodeLength:
+		if strings.HasPrefix(digits, arrecadacaoProduct) {
+			return ""
 		}
-	}
-
-	return isValid
-}
-
-func getMod10(partial string) int {
-	var sum int
-	partialReversed := helpers.Reverse(partial)
-
-	for index, partialRune := range partialReversed {
-		partial := fmt.Sprintf("%c", partialRune)
-		partialValue, _ := strconv.Atoi(partial)
-		weight := mod10Weights[index%2]
-		multiplier := partialValue * weight
-		if multiplier > 9 {
-			sum += 1 + (multiplier % 10)
-		} else {
-			sum += multiplier
+	case lineLength:
+		if getMod10(digits[0:9]) != digits[9] ||
+			getMod10(digits[10:20]) != digits[20] ||
+			getMod10(digits[21:31]) != digits[31] {
+			return ""
 		}
+		barcode = digits[0:4] + digits[32:47] + digits[4:9] + digits[10:20] + digits[21:31]
+	default:
+		return ""
 	}
 
-	mod10 := sum % 10
-	if mod10 > 0 {
-		return 10 - mod10
+	ispbOnly := strings.HasPrefix(barcode, ispbOnlyPrefix) && barcode[5:11] == "000000"
+	if barcode[3] != realCurrencyCode && !ispbOnly {
+		return ""
 	}
-
-	return 0
-}
-
-func validateMod11CheckDigit(digitableLine string) bool {
-	parsedDigitableLine := parseDigitableLine(digitableLine)
-	mod11 := getMod11(parsedDigitableLine[0:checkDigitMod11Position] + parsedDigitableLine[checkDigitMod11Position+1:])
-	mod11Value, _ := strconv.Atoi(fmt.Sprintf("%c", parsedDigitableLine[checkDigitMod11Position]))
-	return mod11Value == mod11
-}
-
-func parseDigitableLine(digitableLine string) string {
-	buf := bytes.Buffer{}
-	for _, position := range digitableLineToBoletoConvertPositions {
-		buf.WriteString(digitableLine[position.start:position.end])
+	if getMod11(barcode[:4]+barcode[5:]) != barcode[4] {
+		return ""
 	}
-	return buf.String()
+	return barcode
 }
 
-func getMod11(value string) int {
-	weight := mod11Weights.initial
-
-	var sum int
-	valueReversed := helpers.Reverse(value)
-
-	for _, valueRune := range valueReversed {
-		value := fmt.Sprintf("%c", valueRune)
-		valueValue, _ := strconv.Atoi(value)
-		multiplier := valueValue * weight
-
-		if weight < mod11Weights.end {
-			weight++
-		} else {
-			weight = mod11Weights.initial
+// getMod10 computes a modulus 10 check digit (weights 2 and 1 from the right).
+func getMod10(digits string) byte {
+	sum := 0
+	for i := 0; i < len(digits); i++ {
+		value := int(digits[len(digits)-1-i] - '0')
+		if i%2 == 0 {
+			value *= 2
 		}
-
-		sum += multiplier
+		if value > 9 {
+			value -= 9
+		}
+		sum += value
 	}
+	return byte('0' + (10-sum%10)%10)
+}
 
-	mod11 := sum % 11
-	if mod11 != 0 && mod11 != 1 {
-		return 11 - mod11
+// getMod11 computes the general check digit of a cobrança bancária, which is
+// never 0.
+func getMod11(digits string) byte {
+	digit := helpers.Mod11CheckDigit(digits)
+	if digit == 0 {
+		digit = 1
 	}
-
-	return 1
+	return byte('0' + digit)
 }

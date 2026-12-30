@@ -1,46 +1,48 @@
 package pixpayload
 
-import "strconv"
+import (
+	"fmt"
+	"unicode/utf16"
 
-// tlv is one Tag-Length-Value entry of an EMV QR Code payload.
-type tlv struct {
-	ID    string
-	Value string
+	"github.com/brazilian-utils/go/helpers"
+)
+
+// parseTLV parses a flat sequence of {2-digit ID}{2-digit length}{value}
+// entries into the value of each ID. Returns nil when the string is malformed,
+// or has an empty value or a repeated ID.
+//
+// The lengths count UTF-16 units, as in brazilian-utils/javascript; in a payload
+// written with ASCII only, as the standard asks for, they are bytes.
+func parseTLV(s string) map[string]string {
+	units := utf16.Encode([]rune(s))
+	fields := map[string]string{}
+	for len(units) > 0 {
+		if len(units) < 4 {
+			return nil
+		}
+		header := string(utf16.Decode(units[:4]))
+		if !helpers.IsDigits(header) {
+			return nil
+		}
+		id := header[:2]
+		end := 4 + int(header[2]-'0')*10 + int(header[3]-'0')
+		if _, repeated := fields[id]; repeated || end == 4 || end > len(units) {
+			return nil
+		}
+		fields[id] = string(utf16.Decode(units[4:end]))
+		units = units[end:]
+	}
+	return fields
 }
 
-// parseTLV parses a flat sequence of {2-digit ID}{2-digit decimal
-// length}{value} entries. Returns nil when the string is malformed.
-func parseTLV(s string) []tlv {
-	var result []tlv
-	i := 0
-	for i < len(s) {
-		if i+4 > len(s) {
-			return nil
-		}
-		id := s[i : i+2]
-		lengthStr := s[i+2 : i+4]
-		length, err := strconv.Atoi(lengthStr)
-		if err != nil || length < 0 {
-			return nil
-		}
-		start := i + 4
-		end := start + length
-		if end > len(s) {
-			return nil
-		}
-		result = append(result, tlv{ID: id, Value: s[start:end]})
-		i = end
-	}
-	return result
+// size is the length of a value in the units of parseTLV.
+func size(value string) int {
+	return len(utf16.Encode([]rune(value)))
 }
 
-func find(entries []tlv, id string) (string, bool) {
-	for _, e := range entries {
-		if e.ID == id {
-			return e.Value, true
-		}
-	}
-	return "", false
+// field writes one TLV entry.
+func field(id, value string) string {
+	return fmt.Sprintf("%s%02d%s", id, len(value), value)
 }
 
 // crc16CCITT computes the CRC-16/CCITT-FALSE checksum (poly 0x1021,

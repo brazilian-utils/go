@@ -5,44 +5,32 @@ package iban
 import (
 	"regexp"
 	"strings"
+
+	"github.com/brazilian-utils/go/helpers"
 )
 
 const ibanSize = 29
 
-// bareRegex matches the compact 29-character Brazilian IBAN.
-var bareRegex = regexp.MustCompile(`^BR\d{2}\d{8}\d{5}\d{10}[A-Z][0-9A-Z]$`)
+// bareRegex matches the compact 29-character Brazilian IBAN. The owner is never
+// "0", and the bank ISPB may have letters.
+var bareRegex = regexp.MustCompile(`^BR\d{2}[0-9A-Z]{8}\d{5}\d{10}[A-Z][1-9A-Z]$`)
 
-// groupedRegex matches groups of 4 characters separated by a single
-// whitespace, '.', '-' or '/'.
-var groupedSepRegex = regexp.MustCompile(`^[\sA-Z0-9.\-/]+$`)
-
-// cleanMask removes the usual grouping separators (whitespace, '.', '-',
-// '/'), keeping letters and digits; a separator inside a 4-character
-// group makes the value invalid, so only whole-group separators are
-// stripped by construction of the caller.
-func stripSeparators(value string) string {
-	r := strings.NewReplacer(" ", "", ".", "", "-", "", "/", "")
-	return r.Replace(value)
-}
+// groupedRegex matches groups of 4 characters, where only the last one may be
+// shorter, with any run of separators between them.
+var groupedRegex = regexp.MustCompile(`^[A-Za-z0-9]{4}(?:` + helpers.Separators + `[A-Za-z0-9]{4})*(?:` + helpers.Separators + `[A-Za-z0-9]{1,3})?$`)
 
 // Parse removes IBAN formatting, keeps letters and digits upper-cased,
-// capped to 29 characters.
-func Parse(value string) string {
-	cleaned := onlyAlnum(strings.ToUpper(value))
+// capped to 29 characters. value may be a string or a non-negative integer.
+func Parse(value interface{}) string {
+	raw, ok := helpers.LookupString(value)
+	if !ok {
+		return ""
+	}
+	cleaned := helpers.OnlyAlphanumeric(raw)
 	if len(cleaned) > ibanSize {
 		cleaned = cleaned[:ibanSize]
 	}
 	return cleaned
-}
-
-func onlyAlnum(value string) string {
-	var b strings.Builder
-	for _, r := range value {
-		if (r >= '0' && r <= '9') || (r >= 'A' && r <= 'Z') {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
 }
 
 // FormatOptions is reserved for future options (none defined yet).
@@ -72,18 +60,14 @@ func Format(value string) string {
 }
 
 // IsValid validates a Brazilian IBAN; any other country is invalid.
-// Accepts the compact form or groups of 4 split by one whitespace, '.',
-// '-' or '/', in any case; a separator inside a group makes it invalid.
+// Accepts the compact form or groups of 4 split by whitespace, '.', '-' or
+// '/', in any case; a separator inside a group makes it invalid.
 func IsValid(value string) bool {
-	upper := strings.ToUpper(strings.TrimSpace(value))
-	if !groupedSepRegex.MatchString(upper) {
+	if !groupedRegex.MatchString(strings.TrimSpace(value)) {
 		return false
 	}
-	cleaned := stripSeparators(upper)
-	if !bareRegex.MatchString(cleaned) {
-		return false
-	}
-	return mod97(cleaned) == 1
+	cleaned := helpers.OnlyAlphanumeric(value)
+	return bareRegex.MatchString(cleaned) && mod97(cleaned) == 1
 }
 
 // mod97 computes the ISO 7064 MOD 97-10 remainder over the IBAN: the
@@ -132,7 +116,7 @@ func GetInfo(value string) *Info {
 	if !IsValid(value) {
 		return nil
 	}
-	cleaned := stripSeparators(strings.ToUpper(strings.TrimSpace(value)))
+	cleaned := helpers.OnlyAlphanumeric(value)
 
 	return &Info{
 		CountryCode: cleaned[0:2],

@@ -29,14 +29,23 @@ func TestIsValidRejectsMalformedFields(t *testing.T) {
 }
 
 func TestIsValidGenericFallback(t *testing.T) {
-	account := "123456"
-	// This only checks the mod10/mod11 arithmetic is internally
-	// consistent (the digit the package itself computes is accepted),
-	// not that it matches a real bank's published algorithm.
-	valid := bankaccount.IsValid(bankaccount.IsValidParams{
-		BankCode: "341", Agency: "1234", Account: account, Digit: "X",
-	})
-	if !valid {
-		t.Error("Expected the Banco do Brasil/Bradesco 'X' shortcut to be accepted structurally")
+	tests := []struct {
+		account, digit string
+		expected       bool
+	}{
+		{"123456", "6", true}, // mod 10
+		{"123456", "0", true}, // mod 11, remainder 0
+		{"123456", "1", true}, // mod 11, remainder 0 written as 1
+		{"123456", "5", false},
+		{"123456", "X", false},
+		{"123456", "", false},
+		{"123456", "123", false},
+		{"123.456-78", "2", true},
+	}
+	for _, table := range tests {
+		params := bankaccount.IsValidParams{BankCode: "246", Agency: "123-4", Account: table.account, Digit: table.digit}
+		if res := bankaccount.IsValid(params); res != table.expected {
+			t.Errorf("Failing for %+v \t Expected: %v | Received: %v", params, table.expected, res)
+		}
 	}
 }

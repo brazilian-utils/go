@@ -78,3 +78,59 @@ func TestGetByCodeOutsideCompe(t *testing.T) {
 		t.Errorf("Unexpected result for 56198117: %+v", b)
 	}
 }
+
+func TestGetByCodeInputs(t *testing.T) {
+	tests := []struct {
+		input    interface{}
+		expected string
+	}{
+		{"0-01", "001"},
+		{" 341/", "341"},
+		{"0x1", "001"},
+		{341.0, "341"},
+		{uint8(1), "001"},
+		{"00001", ""},
+		{"0341", ""},
+		{1.5, ""},
+		{-1, ""},
+		{"---", ""},
+		{nil, ""},
+	}
+	for _, table := range tests {
+		code := ""
+		if b := bank.GetByCode(table.input); b != nil {
+			code = b.Code
+		}
+		if code != table.expected {
+			t.Errorf("Failing for %v \t Expected: %v | Received: %v", table.input, table.expected, code)
+		}
+	}
+}
+
+func TestGetByIspbInputs(t *testing.T) {
+	tests := []struct {
+		input    interface{}
+		expected string
+	}{
+		{"00.000.000", "001"},
+		{"0", "001"},
+		{0, "001"},
+		{" 60.701.190 ", "341"},
+		{60701190, "341"},
+		{"0000000000", ""},
+		{"060701190", ""},
+		{"60701190A", ""},
+		{-1, ""},
+		{"", ""},
+		{nil, ""},
+	}
+	for _, table := range tests {
+		code := ""
+		if b := bank.GetByIspb(table.input); b != nil {
+			code = b.Code
+		}
+		if code != table.expected {
+			t.Errorf("Failing for %v \t Expected: %v | Received: %v", table.input, table.expected, code)
+		}
+	}
+}
