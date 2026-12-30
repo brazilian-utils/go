@@ -76,6 +76,7 @@ func Get(value interface{}) *LegalNature {
 	if !ok {
 		return nil
 	}
+	ln = ln.clone()
 	return &ln
 }
 
@@ -102,7 +103,7 @@ func ListByCategory(category interface{}, opts ...ListByCategoryOptions) []Legal
 	}
 	for _, ln := range list {
 		if strings.HasPrefix(ln.Code, digit) {
-			result = append(result, ln)
+			result = append(result, ln.clone())
 		}
 	}
 	return result

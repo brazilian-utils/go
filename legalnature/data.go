@@ -27,6 +27,15 @@ type LegalNature struct {
 	CurrentCode *string  `json:"currentCode,omitempty"`
 }
 
+// clone copies CurrentCode as well, so that the caller cannot change the table.
+func (ln LegalNature) clone() LegalNature {
+	if ln.CurrentCode != nil {
+		code := *ln.CurrentCode
+		ln.CurrentCode = &code
+	}
+	return ln
+}
+
 type sourceFile struct {
 	Data    []LegalNature `json:"data"`
 	Retired []LegalNature `json:"retired"`

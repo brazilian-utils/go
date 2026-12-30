@@ -150,3 +150,11 @@ func TestStateJSON(t *testing.T) {
 		t.Errorf("Expected: %v | Received: %s (%v)", expected, res, err)
 	}
 }
+
+func TestGetCodeByNameWhitespace(t *testing.T) {
+	for _, name := range []string{"São\u00a0Paulo", "São \u2028\vPaulo", "\ufeffSão\tPaulo\n"} {
+		if code := state.GetCodeByName(name); code == nil || *code != "SP" {
+			t.Errorf("Failing for %q \t Expected: SP | Received: %v", name, code)
+		}
+	}
+}
