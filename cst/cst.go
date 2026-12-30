@@ -3,14 +3,11 @@
 package cst
 
 import (
-	"fmt"
 	"regexp"
-)
+	"strings"
 
-var icmsOrigins = map[string]bool{
-	"0": true, "1": true, "2": true, "3": true, "4": true,
-	"5": true, "6": true, "7": true, "8": true,
-}
+	"github.com/brazilian-utils/go/helpers"
+)
 
 var icmsCstCodes = map[string]bool{
 	"00": true, "02": true, "10": true, "15": true, "20": true, "30": true,
@@ -33,9 +30,9 @@ var pisCofinsCstCodes = map[string]bool{
 	"75": true, "98": true, "99": true,
 }
 
-var icmsMaskRegex = regexp.MustCompile(`^(\d)[\s.\-/]?(\d{2})$`)
-var twoDigitsRegex = regexp.MustCompile(`^\d{2}$`)
-var oneDigitRegex = regexp.MustCompile(`^\d$`)
+// codeRegex matches the 2 digits of Tabela B, or the origin digit of Tabela A
+// followed by them.
+var codeRegex = regexp.MustCompile(`^(?:\d{2}|\d` + helpers.Separators + `\d{2})$`)
 
 // IsValidOptions controls IsValid.
 type IsValidOptions struct {
@@ -45,61 +42,42 @@ type IsValidOptions struct {
 }
 
 // IsValid checks whether value is valid for a tax's CST table. Accepts a
-// string or a non-negative integer; the 3-digit ICMS form may have a
-// single separator after the origin digit. A single digit is padded to
-// the 3-digit ICMS form; a 2-digit string is a Tabela B code (IPI or
-// PIS/COFINS).
+// string or a non-negative integer. An ICMS code has the 2 digits of Tabela B
+// or 3 digits, the first one being the origin (0 to 8) of Tabela A, which may
+// be followed by separators; an IPI or PIS/COFINS code has 2 digits. A single
+// digit is padded to 3.
 func IsValid(value interface{}, opts ...IsValidOptions) bool {
+	raw, ok := helpers.LookupString(value)
+	if !ok {
+		return false
+	}
+	code := strings.TrimSpace(raw)
+	if len(code) == 1 {
+		code = "00" + code
+	}
+	if !codeRegex.MatchString(code) {
+		return false
+	}
+	digits := helpers.OnlyNumbers(code)
+
 	tax := ""
 	if len(opts) > 0 {
 		tax = opts[0].Tax
 	}
-
-	raw, ok := toRawString(value)
-	if !ok {
-		return false
+	switch tax {
+	case "icms":
+		return isValidICMS(digits)
+	case "ipi":
+		return ipiCstCodes[digits]
+	case "pis", "cofins":
+		return pisCofinsCstCodes[digits]
 	}
-
-	checkICMS := tax == "" || tax == "icms"
-	checkIPI := tax == "" || tax == "ipi"
-	checkPISCofins := tax == "" || tax == "pis" || tax == "cofins"
-
-	if oneDigitRegex.MatchString(raw) {
-		raw = "00" + raw
-	}
-
-	if checkICMS {
-		if m := icmsMaskRegex.FindStringSubmatch(raw); m != nil {
-			if icmsOrigins[m[1]] && icmsCstCodes[m[2]] {
-				return true
-			}
-		}
-	}
-
-	if twoDigitsRegex.MatchString(raw) {
-		if checkIPI && ipiCstCodes[raw] {
-			return true
-		}
-		if checkPISCofins && pisCofinsCstCodes[raw] {
-			return true
-		}
-	}
-
-	return false
+	return isValidICMS(digits) || ipiCstCodes[digits] || pisCofinsCstCodes[digits]
 }
 
-func toRawString(value interface{}) (string, bool) {
-	switch v := value.(type) {
-	case string:
-		if v == "" {
-			return "", false
-		}
-		return v, true
-	case int:
-		return fmt.Sprintf("%d", v), true
-	case int64:
-		return fmt.Sprintf("%d", v), true
-	default:
-		return "", false
+func isValidICMS(digits string) bool {
+	if len(digits) == 3 {
+		return digits[0] <= '8' && icmsCstCodes[digits[1:]]
 	}
+	return icmsCstCodes[digits]
 }
